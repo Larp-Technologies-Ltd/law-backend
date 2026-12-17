@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "11.0.x"
+
+      - name: Restore
+        run: dotnet restore Law.slnx
+
+      - name: Build
+        run: dotnet build Law.slnx --no-restore -c Release
+
+      - name: Test
+        run: dotnet test Law.slnx --no-build -c Release --verbosity normal
+
+  docker:
+    needs: build-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t law-api:ci .
+
+      - name: Smoke test container
+        run: |
+          docker run -d --name law-api -p 8080:8080 law-api:ci
+          for i in $(seq 1 20); do
+            if curl -fsS http://localhost:8080/weatherforecast; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs law-api
+          exit 1
