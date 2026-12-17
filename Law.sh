@@ -71,4 +71,32 @@ mkdir -p src/Law.Infrastructure/AI \
          src/Law.Infrastructure/ExternalSearch \
          src/Law.Infrastructure/Persistence
 
+cat << 'EOF' > src/Law.Application/DependencyInjection.cs
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Law.Application;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddApplication(this IServiceCollection services)
+    {
+        return services;
+    }
+}
+EOF
+
+cat << 'EOF' > src/Law.Infrastructure/DependencyInjection.cs
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Law.Infrastructure;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddInfrastructure(this IServiceCollection services)
+    {
+        return services;
+    }
+}
+EOF
+
 dotnet restore Law.slnx -p:AllowMissingPrunePackageData=true
