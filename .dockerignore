@@ -1,0 +1,13 @@
+**/bin/
+**/obj/
+**/.vs/
+**/.idea/
+**/.vscode/
+.git/
+.gitignore
+Dockerfile
+docker-compose.yml
+tests/
+*.md
+*.http
+Law.sh

@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Law.Api/Law.Api.csproj" />
+    <Project Path="src/Law.Application/Law.Application.csproj" />
+    <Project Path="src/Law.Domain/Law.Domain.csproj" />
+    <Project Path="src/Law.Infrastructure/Law.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/Tests/">
+    <Project Path="tests/Law.Api.IntegrationTests/Law.Api.IntegrationTests.csproj" />
+    <Project Path="tests/Law.Application.UnitTests/Law.Application.UnitTests.csproj" />
+    <Project Path="tests/Law.Domain.UnitTests/Law.Domain.UnitTests.csproj" />
+  </Folder>
+</Solution>
