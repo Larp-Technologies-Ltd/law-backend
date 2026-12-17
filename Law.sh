@@ -71,4 +71,4 @@ mkdir -p src/Law.Infrastructure/AI \
          src/Law.Infrastructure/ExternalSearch \
          src/Law.Infrastructure/Persistence
 
-dotnet restore Law.slnx
+dotnet restore Law.slnx -p:AllowMissingPrunePackageData=true
