@@ -2,16 +2,10 @@ using Law.Domain.Entities;
 
 namespace Law.Domain.ValueObjects;
 
-/// <summary>
-/// Юридический ответ со списком цитирований источников.
-/// Иммутабельный value object: сравнивается по значению (текст и цитирования).
-/// </summary>
 public sealed class LegalAnswer : IEquatable<LegalAnswer>
 {
-    /// <summary>Текст ответа.</summary>
     public string Text { get; }
 
-    /// <summary>Цитирования источников, на которых основан ответ.</summary>
     public IReadOnlyList<SourceCitation> Citations { get; }
 
     public LegalAnswer(string text, IEnumerable<SourceCitation> citations)
@@ -34,29 +28,13 @@ public sealed class LegalAnswer : IEquatable<LegalAnswer>
         Citations = snapshot;
     }
 
-    /// <inheritdoc/>
-    public bool Equals(LegalAnswer? other)
-    {
-        if (other is null || Text != other.Text || Citations.Count != other.Citations.Count)
-        {
-            return false;
-        }
+    public bool Equals(LegalAnswer? other) =>
+        other is not null
+        && Text == other.Text
+        && Citations.SequenceEqual(other.Citations);
 
-        for (var i = 0; i < Citations.Count; i++)
-        {
-            if (!Citations[i].Equals(other.Citations[i]))
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /// <inheritdoc/>
     public override bool Equals(object? obj) => Equals(obj as LegalAnswer);
 
-    /// <inheritdoc/>
     public override int GetHashCode()
     {
         var hash = new HashCode();
