@@ -11,14 +11,11 @@ public sealed record DocumentTitle
 
     public static DocumentTitle Create(string title)
     {
-        // 1. Нормализация
         var normalized = title?.Trim();
 
-        // 2. Валидация
         if (string.IsNullOrWhiteSpace(normalized))
             throw new ArgumentException("Заголовок документа не может быть пустым.", nameof(title));
 
-        // 3. Создание
         return new DocumentTitle(normalized);
     }
 

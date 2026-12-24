@@ -6,7 +6,7 @@ public sealed class GlossaryTerm : BaseEntity
 
     public string Definition { get; private set; } = null!;
 
-    private GlossaryTerm() { } // Для EF Core
+    private GlossaryTerm() { }
 
     private GlossaryTerm(string term, string definition)
         : base(Guid.NewGuid(), DateTimeOffset.UtcNow)

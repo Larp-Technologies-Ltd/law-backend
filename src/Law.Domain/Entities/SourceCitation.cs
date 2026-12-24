@@ -8,7 +8,7 @@ public sealed class SourceCitation : BaseEntity
 
     public LegalDocument LegalDocument { get; private set; } = null!;
 
-    private SourceCitation() { } // Для EF Core
+    private SourceCitation() { }
 
     private SourceCitation(string excerpt, LegalDocument legalDocument)
         : base(Guid.NewGuid(), DateTimeOffset.UtcNow)

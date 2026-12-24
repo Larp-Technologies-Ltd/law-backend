@@ -6,7 +6,7 @@ public sealed class Topic : BaseEntity
 
     public string? Description { get; private set; }
 
-    private Topic() { } // Для EF Core
+    private Topic() { }
 
     private Topic(string name, string? description)
         : base(Guid.NewGuid(), DateTimeOffset.UtcNow)

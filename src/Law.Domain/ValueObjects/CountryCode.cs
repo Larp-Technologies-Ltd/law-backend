@@ -1,8 +1,5 @@
 namespace Law.Domain.ValueObjects;
 
-/// <summary>
-/// ISO 3166-1 alpha-2 country code.
-/// </summary>
 public sealed record CountryCode
 {
     public string Value { get; }
@@ -14,10 +11,8 @@ public sealed record CountryCode
 
     public static CountryCode Create(string code)
     {
-        // 1. Нормализация
         var normalized = code?.Trim().ToUpperInvariant();
 
-        // 2. Валидация
         if (string.IsNullOrWhiteSpace(normalized))
             throw new ArgumentException("Код страны не может быть пустым.", nameof(code));
 
@@ -26,7 +21,6 @@ public sealed record CountryCode
                 "Код страны должен состоять из двух латинских букв (ISO 3166-1 alpha-2).",
                 nameof(code));
 
-        // 3. Создание
         return new CountryCode(normalized);
     }
 

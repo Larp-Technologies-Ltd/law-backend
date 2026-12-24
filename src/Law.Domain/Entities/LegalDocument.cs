@@ -14,7 +14,7 @@ public sealed class LegalDocument : BaseEntity
 
     public Topic Topic { get; private set; } = null!;
 
-    private LegalDocument() { } // Для EF Core
+    private LegalDocument() { }
 
     private LegalDocument(DocumentTitle title, Country country, Topic topic)
         : base(Guid.NewGuid(), DateTimeOffset.UtcNow)

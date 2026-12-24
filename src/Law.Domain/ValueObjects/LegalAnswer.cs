@@ -16,10 +16,8 @@ public sealed record LegalAnswer
 
     public static LegalAnswer Create(string text, IEnumerable<SourceCitation> citations)
     {
-        // 1. Нормализация
         var cleanText = text?.Trim();
 
-        // 2. Валидация
         if (string.IsNullOrWhiteSpace(cleanText))
             throw new ArgumentException("Текст ответа не может быть пустым.", nameof(text));
 
@@ -34,7 +32,6 @@ public sealed record LegalAnswer
         if (snapshot.Any(citation => citation is null))
             throw new ArgumentException("Список ссылок не должен содержать null-элементы.", nameof(citations));
 
-        // 3. Создание (защитная копия, недоступная для изменения извне)
         return new LegalAnswer(cleanText, Array.AsReadOnly(snapshot));
     }
 

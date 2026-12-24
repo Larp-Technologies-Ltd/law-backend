@@ -6,14 +6,12 @@ public abstract class BaseEntity
 
     public DateTimeOffset CreatedAtUtc { get; private set; }
 
-    /// <summary>EF Core materialization constructor.</summary>
     protected BaseEntity()
     {
         Id = Guid.NewGuid();
         CreatedAtUtc = DateTimeOffset.UtcNow;
     }
 
-    /// <summary>Domain constructor: accepts already validated identity data.</summary>
     protected BaseEntity(Guid id, DateTimeOffset createdAtUtc)
     {
         Id = id;
