@@ -2,40 +2,46 @@ using Law.Domain.Entities;
 
 namespace Law.Domain.ValueObjects;
 
-public sealed class LegalAnswer : IEquatable<LegalAnswer>
+public sealed record LegalAnswer
 {
     public string Text { get; }
 
     public IReadOnlyList<SourceCitation> Citations { get; }
 
-    private LegalAnswer(string text, IEnumerable<SourceCitation> citations)
+    private LegalAnswer(string text, IReadOnlyList<SourceCitation> citations)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(text);
-        ArgumentNullException.ThrowIfNull(citations);
-
-        var snapshot = citations.ToList();
-        if (snapshot.Count == 0)
-        {
-            throw new ArgumentException("Answer must contain at least one source citation.", nameof(citations));
-        }
-
-        if (snapshot.Any(citation => citation is null))
-        {
-            throw new ArgumentException("Citation list must not contain null elements.", nameof(citations));
-        }
-
-        Text = text.Trim();
-        Citations = snapshot;
+        Text = text;
+        Citations = citations;
     }
 
-    public static LegalAnswer Create(string text, IEnumerable<SourceCitation> citations) => new(text, citations);
+    public static LegalAnswer Create(string text, IEnumerable<SourceCitation> citations)
+    {
+        // 1. Нормализация
+        var cleanText = text?.Trim();
+
+        // 2. Валидация
+        if (string.IsNullOrWhiteSpace(cleanText))
+            throw new ArgumentException("Текст ответа не может быть пустым.", nameof(text));
+
+        if (citations is null)
+            throw new ArgumentNullException(nameof(citations));
+
+        var snapshot = citations.ToArray();
+
+        if (snapshot.Length == 0)
+            throw new ArgumentException("Ответ должен содержать хотя бы одну ссылку на источник.", nameof(citations));
+
+        if (snapshot.Any(citation => citation is null))
+            throw new ArgumentException("Список ссылок не должен содержать null-элементы.", nameof(citations));
+
+        // 3. Создание (защитная копия, недоступная для изменения извне)
+        return new LegalAnswer(cleanText, Array.AsReadOnly(snapshot));
+    }
 
     public bool Equals(LegalAnswer? other) =>
         other is not null
         && Text == other.Text
         && Citations.SequenceEqual(other.Citations);
-
-    public override bool Equals(object? obj) => Equals(obj as LegalAnswer);
 
     public override int GetHashCode()
     {
