@@ -8,8 +8,8 @@ public sealed class Topic : BaseEntity
 
     private Topic() { }
 
-    private Topic(string name, string? description)
-        : base(Guid.NewGuid(), DateTimeOffset.UtcNow)
+    private Topic(Guid id, DateTimeOffset createdAtUtc, string name, string? description)
+        : base(id, createdAtUtc)
     {
         Name = name;
         Description = description;
@@ -17,36 +17,33 @@ public sealed class Topic : BaseEntity
 
     public static Topic Create(string name, string? description = null)
     {
-        var cleanName = NormalizeName(name);
-        var cleanDescription = NormalizeOptional(description);
+        var cleanName = name?.Trim();
 
-        return new Topic(cleanName, cleanDescription);
+        if (string.IsNullOrWhiteSpace(cleanName))
+            throw new ArgumentException("Название темы не может быть пустым.", nameof(name));
+
+        var cleanDescription = description?.Trim();
+
+        if (string.IsNullOrWhiteSpace(cleanDescription))
+            cleanDescription = null;
+
+        return new Topic(Guid.NewGuid(), DateTimeOffset.UtcNow, cleanName, cleanDescription);
     }
 
     public void Rename(string name)
     {
-        Name = NormalizeName(name);
+        var cleanName = name?.Trim();
+
+        if (string.IsNullOrWhiteSpace(cleanName))
+            throw new ArgumentException("Название темы не может быть пустым.", nameof(name));
+
+        Name = cleanName;
     }
 
     public void ChangeDescription(string? description)
     {
-        Description = NormalizeOptional(description);
-    }
+        var cleanDescription = description?.Trim();
 
-    private static string NormalizeName(string name)
-    {
-        var normalized = name?.Trim();
-
-        if (string.IsNullOrWhiteSpace(normalized))
-            throw new ArgumentException("Название темы не может быть пустым.", nameof(name));
-
-        return normalized;
-    }
-
-    private static string? NormalizeOptional(string? description)
-    {
-        var normalized = description?.Trim();
-
-        return string.IsNullOrWhiteSpace(normalized) ? null : normalized;
+        Description = string.IsNullOrWhiteSpace(cleanDescription) ? null : cleanDescription;
     }
 }

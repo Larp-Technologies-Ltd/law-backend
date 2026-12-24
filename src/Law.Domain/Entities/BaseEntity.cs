@@ -6,11 +6,7 @@ public abstract class BaseEntity
 
     public DateTimeOffset CreatedAtUtc { get; private set; }
 
-    protected BaseEntity()
-    {
-        Id = Guid.NewGuid();
-        CreatedAtUtc = DateTimeOffset.UtcNow;
-    }
+    protected BaseEntity() { }
 
     protected BaseEntity(Guid id, DateTimeOffset createdAtUtc)
     {

@@ -10,8 +10,8 @@ public sealed class SourceCitation : BaseEntity
 
     private SourceCitation() { }
 
-    private SourceCitation(string excerpt, LegalDocument legalDocument)
-        : base(Guid.NewGuid(), DateTimeOffset.UtcNow)
+    private SourceCitation(Guid id, DateTimeOffset createdAtUtc, string excerpt, LegalDocument legalDocument)
+        : base(id, createdAtUtc)
     {
         Excerpt = excerpt;
         LegalDocument = legalDocument;
@@ -20,33 +20,33 @@ public sealed class SourceCitation : BaseEntity
 
     public static SourceCitation Create(string excerpt, LegalDocument legalDocument)
     {
-        var cleanExcerpt = NormalizeExcerpt(excerpt);
+        var cleanExcerpt = excerpt?.Trim();
 
-        ArgumentNullException.ThrowIfNull(legalDocument);
+        if (string.IsNullOrWhiteSpace(cleanExcerpt))
+            throw new ArgumentException("Цитата не может быть пустой.", nameof(excerpt));
 
-        return new SourceCitation(cleanExcerpt, legalDocument);
+        if (legalDocument is null)
+            throw new ArgumentNullException(nameof(legalDocument));
+
+        return new SourceCitation(Guid.NewGuid(), DateTimeOffset.UtcNow, cleanExcerpt, legalDocument);
     }
 
     public void ChangeExcerpt(string excerpt)
     {
-        Excerpt = NormalizeExcerpt(excerpt);
+        var cleanExcerpt = excerpt?.Trim();
+
+        if (string.IsNullOrWhiteSpace(cleanExcerpt))
+            throw new ArgumentException("Цитата не может быть пустой.", nameof(excerpt));
+
+        Excerpt = cleanExcerpt;
     }
 
     public void ChangeLegalDocument(LegalDocument legalDocument)
     {
-        ArgumentNullException.ThrowIfNull(legalDocument);
+        if (legalDocument is null)
+            throw new ArgumentNullException(nameof(legalDocument));
 
         LegalDocument = legalDocument;
         LegalDocumentId = legalDocument.Id;
-    }
-
-    private static string NormalizeExcerpt(string excerpt)
-    {
-        var normalized = excerpt?.Trim();
-
-        if (string.IsNullOrWhiteSpace(normalized))
-            throw new ArgumentException("Цитата не может быть пустой.", nameof(excerpt));
-
-        return normalized;
     }
 }

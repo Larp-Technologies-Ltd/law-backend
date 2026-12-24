@@ -10,8 +10,8 @@ public sealed class Country : BaseEntity
 
     private Country() { }
 
-    private Country(string name, CountryCode code)
-        : base(Guid.NewGuid(), DateTimeOffset.UtcNow)
+    private Country(Guid id, DateTimeOffset createdAtUtc, string name, CountryCode code)
+        : base(id, createdAtUtc)
     {
         Name = name;
         Code = code;
@@ -26,6 +26,6 @@ public sealed class Country : BaseEntity
 
         var countryCode = CountryCode.Create(code);
 
-        return new Country(cleanName, countryCode);
+        return new Country(Guid.NewGuid(), DateTimeOffset.UtcNow, cleanName, countryCode);
     }
 }

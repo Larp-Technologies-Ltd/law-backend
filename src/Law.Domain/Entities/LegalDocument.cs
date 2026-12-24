@@ -16,8 +16,8 @@ public sealed class LegalDocument : BaseEntity
 
     private LegalDocument() { }
 
-    private LegalDocument(DocumentTitle title, Country country, Topic topic)
-        : base(Guid.NewGuid(), DateTimeOffset.UtcNow)
+    private LegalDocument(Guid id, DateTimeOffset createdAtUtc, DocumentTitle title, Country country, Topic topic)
+        : base(id, createdAtUtc)
     {
         Title = title;
         Country = country;
@@ -30,10 +30,13 @@ public sealed class LegalDocument : BaseEntity
     {
         var cleanTitle = DocumentTitle.Create(title);
 
-        ArgumentNullException.ThrowIfNull(country);
-        ArgumentNullException.ThrowIfNull(topic);
+        if (country is null)
+            throw new ArgumentNullException(nameof(country));
 
-        return new LegalDocument(cleanTitle, country, topic);
+        if (topic is null)
+            throw new ArgumentNullException(nameof(topic));
+
+        return new LegalDocument(Guid.NewGuid(), DateTimeOffset.UtcNow, cleanTitle, country, topic);
     }
 
     public void ChangeTitle(string title)
@@ -43,7 +46,8 @@ public sealed class LegalDocument : BaseEntity
 
     public void ChangeCountry(Country country)
     {
-        ArgumentNullException.ThrowIfNull(country);
+        if (country is null)
+            throw new ArgumentNullException(nameof(country));
 
         Country = country;
         CountryId = country.Id;
@@ -51,7 +55,8 @@ public sealed class LegalDocument : BaseEntity
 
     public void ChangeTopic(Topic topic)
     {
-        ArgumentNullException.ThrowIfNull(topic);
+        if (topic is null)
+            throw new ArgumentNullException(nameof(topic));
 
         Topic = topic;
         TopicId = topic.Id;

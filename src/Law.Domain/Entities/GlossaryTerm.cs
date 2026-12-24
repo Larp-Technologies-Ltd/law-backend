@@ -8,8 +8,8 @@ public sealed class GlossaryTerm : BaseEntity
 
     private GlossaryTerm() { }
 
-    private GlossaryTerm(string term, string definition)
-        : base(Guid.NewGuid(), DateTimeOffset.UtcNow)
+    private GlossaryTerm(Guid id, DateTimeOffset createdAtUtc, string term, string definition)
+        : base(id, createdAtUtc)
     {
         Term = term;
         Definition = definition;
@@ -17,29 +17,35 @@ public sealed class GlossaryTerm : BaseEntity
 
     public static GlossaryTerm Create(string term, string definition)
     {
-        var cleanTerm = NormalizeRequired(term, nameof(term), "Термин не может быть пустым.");
-        var cleanDefinition = NormalizeRequired(definition, nameof(definition), "Определение не может быть пустым.");
+        var cleanTerm = term?.Trim();
+        var cleanDefinition = definition?.Trim();
 
-        return new GlossaryTerm(cleanTerm, cleanDefinition);
+        if (string.IsNullOrWhiteSpace(cleanTerm))
+            throw new ArgumentException("Термин не может быть пустым.", nameof(term));
+
+        if (string.IsNullOrWhiteSpace(cleanDefinition))
+            throw new ArgumentException("Определение не может быть пустым.", nameof(definition));
+
+        return new GlossaryTerm(Guid.NewGuid(), DateTimeOffset.UtcNow, cleanTerm, cleanDefinition);
     }
 
     public void RenameTerm(string term)
     {
-        Term = NormalizeRequired(term, nameof(term), "Термин не может быть пустым.");
+        var cleanTerm = term?.Trim();
+
+        if (string.IsNullOrWhiteSpace(cleanTerm))
+            throw new ArgumentException("Термин не может быть пустым.", nameof(term));
+
+        Term = cleanTerm;
     }
 
     public void ChangeDefinition(string definition)
     {
-        Definition = NormalizeRequired(definition, nameof(definition), "Определение не может быть пустым.");
-    }
+        var cleanDefinition = definition?.Trim();
 
-    private static string NormalizeRequired(string value, string paramName, string errorMessage)
-    {
-        var normalized = value?.Trim();
+        if (string.IsNullOrWhiteSpace(cleanDefinition))
+            throw new ArgumentException("Определение не может быть пустым.", nameof(definition));
 
-        if (string.IsNullOrWhiteSpace(normalized))
-            throw new ArgumentException(errorMessage, paramName);
-
-        return normalized;
+        Definition = cleanDefinition;
     }
 }
