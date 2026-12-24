@@ -1,6 +1,6 @@
 @Law.Api_HostAddress = http://localhost:5212
 
-GET {{Law.Api_HostAddress}}/weatherforecast/
+GET {{Law.Api_HostAddress}}/health
 Accept: application/json
 
 ###
