@@ -1,17 +1,34 @@
+using Law.Domain.ValueObjects;
+
 namespace Law.Domain.Entities;
 
 public sealed class Country : BaseEntity
 {
-    public string Name { get; private set; }
+    public string Name { get; private set; } = null!;
 
-    public string Code { get; private set; }
+    public CountryCode Code { get; private set; } = null!;
 
-    public Country(string name, string code)
+    private Country() { } // Для EF Core
+
+    private Country(string name, CountryCode code)
+        : base(Guid.NewGuid(), DateTimeOffset.UtcNow)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        ArgumentException.ThrowIfNullOrWhiteSpace(code);
+        Name = name;
+        Code = code;
+    }
 
-        Name = name.Trim();
-        Code = code.Trim().ToUpperInvariant();
+    public static Country Create(string name, string code)
+    {
+        // 1. Нормализация
+        var cleanName = name?.Trim();
+
+        // 2. Валидация
+        if (string.IsNullOrWhiteSpace(cleanName))
+            throw new ArgumentException("Название страны не может быть пустым.", nameof(name));
+
+        var countryCode = CountryCode.Create(code);
+
+        // 3. Создание
+        return new Country(cleanName, countryCode);
     }
 }

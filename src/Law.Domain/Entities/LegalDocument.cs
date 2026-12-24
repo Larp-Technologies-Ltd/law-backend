@@ -1,8 +1,10 @@
+using Law.Domain.ValueObjects;
+
 namespace Law.Domain.Entities;
 
 public sealed class LegalDocument : BaseEntity
 {
-    public string Title { get; private set; }
+    public DocumentTitle Title { get; private set; } = null!;
 
     public Guid CountryId { get; private set; }
 
@@ -12,15 +14,45 @@ public sealed class LegalDocument : BaseEntity
 
     public Topic Topic { get; private set; } = null!;
 
-    public LegalDocument(string title, Country country, Topic topic)
+    private LegalDocument() { } // Для EF Core
+
+    private LegalDocument(DocumentTitle title, Country country, Topic topic)
+        : base(Guid.NewGuid(), DateTimeOffset.UtcNow)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(title);
+        Title = title;
+        Country = country;
+        CountryId = country.Id;
+        Topic = topic;
+        TopicId = topic.Id;
+    }
+
+    public static LegalDocument Create(string title, Country country, Topic topic)
+    {
+        var cleanTitle = DocumentTitle.Create(title);
+
         ArgumentNullException.ThrowIfNull(country);
         ArgumentNullException.ThrowIfNull(topic);
 
-        Title = title.Trim();
+        return new LegalDocument(cleanTitle, country, topic);
+    }
+
+    public void ChangeTitle(string title)
+    {
+        Title = DocumentTitle.Create(title);
+    }
+
+    public void ChangeCountry(Country country)
+    {
+        ArgumentNullException.ThrowIfNull(country);
+
         Country = country;
         CountryId = country.Id;
+    }
+
+    public void ChangeTopic(Topic topic)
+    {
+        ArgumentNullException.ThrowIfNull(topic);
+
         Topic = topic;
         TopicId = topic.Id;
     }
