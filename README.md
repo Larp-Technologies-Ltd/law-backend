@@ -21,7 +21,7 @@ Postgres хранит данные в томе `postgres_data`.
 
 ```bash
 docker compose up -d postgres
-dotnet run --project src/Law.Api --no-launch-profile --urls http://localhost:8080
+ASPNETCORE_ENVIRONMENT=Development dotnet run --project src/Law.Api --no-launch-profile --urls http://localhost:8080
 ```
 
 Настройки:
@@ -30,6 +30,7 @@ dotnet run --project src/Law.Api --no-launch-profile --urls http://localhost:808
 | --- | --- |
 | `ConnectionStrings:DefaultConnection` | Подключение к PostgreSQL |
 | `Database:AutoMigrate` | Применять миграции перед запуском HTTP-сервера; по умолчанию `true` |
+| `AI:AccessKey` | Ключ заголовка `X-API-Key` для AI; в production обязателен, не менее 32 символов |
 
 В переменных окружения `:` заменяется на `__`.
 CI запускает отдельный smoke-тест с `Database__AutoMigrate=false`:
@@ -176,3 +177,6 @@ dotnet ef migrations has-pending-model-changes \
 выбор источников, отмену запросов и направления зависимостей между слоями.
 Тесты с реальными вызовами NVIDIA выполняются только при
 `LAW_TEST_NVIDIA_LIVE=1`, `AI__Provider=nvidia` и настроенном ключе.
+
+Инструкции для production, резервного копирования и GitHub Actions:
+[`deploy/README.md`](deploy/README.md).
