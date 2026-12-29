@@ -37,7 +37,7 @@ jobs:
 
       - name: Smoke test container
         run: |
-          docker run -d --name law-api -p 8080:8080 law-api:ci
+          docker run -d --name law-api -p 8080:8080 -e Database__AutoMigrate=false law-api:ci
           for i in $(seq 1 20); do
             if curl -fsS http://localhost:8080/health; then
               exit 0
