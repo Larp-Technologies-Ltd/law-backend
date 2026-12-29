@@ -28,4 +28,6 @@ EXPOSE 8080
 
 COPY --from=build /app/publish ./
 
+USER $APP_UID
+
 ENTRYPOINT ["dotnet", "Law.Api.dll"]

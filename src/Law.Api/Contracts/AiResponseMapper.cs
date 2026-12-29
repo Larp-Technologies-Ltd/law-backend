@@ -1,5 +1,4 @@
 using Law.Application.AIGateway;
-using Law.Domain.ValueObjects;
 
 namespace Law.Api.Contracts;
 
@@ -8,27 +7,47 @@ internal static class AiResponseMapper
     private const string Disclaimer =
         "Ответ носит информационный характер и не является юридической консультацией. Проверяйте актуальность источников.";
 
-    public static AiAskResponse Map(LegalAnswer answer, AIRequest request, DateTimeOffset createdAt, bool isNvidia = false)
+    public static AiAskResponse Map(AIGatewayResult result, AIRequest request, DateTimeOffset createdAt)
     {
-        var promptTokens = request.Messages.Sum(message => EstimateTokens(message.Content));
-        var completionTokens = EstimateTokens(answer.Text);
+        var answer = result.Answer;
+        var answerText = answer?.Text ?? "Недостаточно сведений в найденных источниках для ответа.";
+        var provider = result.Provider == AIGatewayProvider.Nvidia ? "nvidia" : "stub";
 
         return new AiAskResponse(
-            $"chatcmpl-{(isNvidia ? "nvidia" : "stub")}-{Guid.NewGuid():N}",
+            $"chatcmpl-{provider}-{Guid.NewGuid():N}",
             "chat.completion",
             createdAt.ToUnixTimeSeconds(),
             request.Model,
-            [new AiChoiceDto(0, new AiResponseMessageDto("assistant", answer.Text), "stop")],
-            answer.Citations.Select(citation => new AiSourceDto(
+            [new AiChoiceDto(0, new AiResponseMessageDto("assistant", answerText), "stop")],
+            (answer?.Citations ?? []).Select(citation => new AiSourceDto(
                 citation.Id,
                 citation.LegalDocumentId,
                 citation.LegalDocument.Title.Value,
                 citation.Excerpt,
                 "наша база",
-                citation.LegalDocument.AdoptedAt)).ToArray(),
+                citation.LegalDocument.AdoptedAt,
+                citation.LegalDocument.Description,
+                citation.LegalDocument.LawSources.Select(source => source.Url)
+                    .Distinct(StringComparer.Ordinal).OrderBy(url => url, StringComparer.Ordinal).ToArray())).ToArray(),
             Disclaimer,
             DateOnly.FromDateTime(createdAt.UtcDateTime),
-            new AiUsageDto(promptTokens, completionTokens, promptTokens + completionTokens));
+            MapUsage(result, request),
+            result.Claims?.Select(claim =>
+                new AiClaimDto(claim.Text, claim.Citations.Select(citation => citation.Id).ToArray())).ToArray()
+                ?? []);
+    }
+
+    private static AiUsageDto MapUsage(AIGatewayResult result, AIRequest request)
+    {
+        if (result.ReportedUsage is { } usage)
+            return new AiUsageDto(usage.PromptTokens, usage.CompletionTokens, usage.TotalTokens, "provider");
+
+        if (result.Provider != AIGatewayProvider.Stub)
+            return new AiUsageDto(null, null, null, "unavailable");
+
+        var promptTokens = request.Messages.Sum(message => EstimateTokens(message.Content));
+        var completionTokens = EstimateTokens(result.Answer?.Text ?? "");
+        return new AiUsageDto(promptTokens, completionTokens, promptTokens + completionTokens, "estimated");
     }
 
     // The stub has no tokenizer: these counts are estimates, not provider billing data.

@@ -1,27 +1,39 @@
 using Law.Api.Contracts;
+using Law.Api.Middleware;
 using Law.Application.AIGateway;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Law.Api.Controllers;
 
 [ApiController]
 [Route("api/ai")]
+[ServiceFilter(typeof(AiAccessKeyFilter))]
+[EnableRateLimiting("ai")]
 public sealed class AiController(AIService ai, TimeProvider clock, IConfiguration configuration) : ControllerBase
 {
+    private static readonly SemaphoreSlim ConcurrentRequests = new(2);
+
     [HttpPost("ask")]
     public async Task<ActionResult<AiAskResponse>> Ask(
         [FromBody] AiAskRequest request,
         CancellationToken cancellationToken = default)
     {
-        var aiRequest = request.ToApplicationRequest(configuration["AI:DefaultModel"]);
-        var answer = await ai.AskAsync(aiRequest, cancellationToken);
-
-        if (answer is null)
+        if (!await ConcurrentRequests.WaitAsync(0, cancellationToken))
+            return StatusCode(429, new ApiError("Слишком много одновременных AI-запросов.", 429));
+        try
         {
-            return NotFound(new ApiError("В базе не найдено документов, подходящих под запрос и фильтры.", 404));
-        }
+            var aiRequest = request.ToApplicationRequest(configuration["AI:DefaultModel"]);
+            var result = await ai.AskAsync(aiRequest, cancellationToken);
 
-        return Ok(AiResponseMapper.Map(answer, aiRequest, clock.GetUtcNow(),
-            string.Equals(configuration["AI:Provider"], "nvidia", StringComparison.OrdinalIgnoreCase)));
+            if (result is null)
+                return NotFound(new ApiError("В базе не найдено документов, подходящих под запрос и фильтры.", 404));
+
+            return Ok(AiResponseMapper.Map(result, aiRequest, clock.GetUtcNow()));
+        }
+        finally
+        {
+            ConcurrentRequests.Release();
+        }
     }
 }

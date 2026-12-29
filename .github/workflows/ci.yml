@@ -37,7 +37,7 @@ jobs:
 
       - name: Smoke test container
         run: |
-          docker run -d --name law-api -p 8080:8080 -e Database__AutoMigrate=false law-api:ci
+          docker run -d --name law-api -p 8080:8080 -e Database__AutoMigrate=false -e AI__AccessKey=ci-only-key-not-for-production-000000 law-api:ci
           for i in $(seq 1 20); do
             if curl -fsS http://localhost:8080/health; then
               exit 0
@@ -46,3 +46,38 @@ jobs:
           done
           docker logs law-api
           exit 1
+
+  deploy:
+    needs: docker
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    concurrency:
+      group: production-deploy
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build immutable release image
+        run: docker build -t "law-api:${GITHUB_SHA}" .
+      - name: Prepare SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          test -n "$DEPLOY_SSH_KEY"
+          test -n "$DEPLOY_KNOWN_HOSTS"
+          mkdir -m 700 -p "$HOME/.ssh"
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$HOME/.ssh/law-deploy"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/law-deploy" "$HOME/.ssh/known_hosts"
+      - name: Transfer and deploy release
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+        run: |
+          test -n "$DEPLOY_HOST"
+          cp deploy/docker-compose.production.yml "$RUNNER_TEMP/compose.yml"
+          docker save "law-api:${GITHUB_SHA}" | gzip -1 > "$RUNNER_TEMP/image.tar.gz"
+          tar -C "$RUNNER_TEMP" -cf - compose.yml image.tar.gz |
+            ssh -i "$HOME/.ssh/law-deploy" -o BatchMode=yes -o StrictHostKeyChecking=yes \
+              -o ConnectTimeout=15 "samedy@${DEPLOY_HOST}" "deploy ${GITHUB_SHA}"

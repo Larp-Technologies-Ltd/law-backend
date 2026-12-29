@@ -27,14 +27,17 @@ public sealed record AiAskResponse(
     IReadOnlyList<AiSourceDto> Sources,
     string Disclaimer,
     DateOnly Date,
-    AiUsageDto Usage);
+    AiUsageDto Usage,
+    IReadOnlyList<AiClaimDto> Claims);
+
+public sealed record AiClaimDto(string Text, IReadOnlyList<Guid> CitationIds);
 
 public sealed record AiChoiceDto(
     int Index,
     AiResponseMessageDto Message,
     [property: JsonPropertyName("finish_reason")] string FinishReason);
 
-public sealed record AiUsageDto(int PromptTokens, int CompletionTokens, int TotalTokens);
+public sealed record AiUsageDto(int? PromptTokens, int? CompletionTokens, int? TotalTokens, string Source);
 
 public sealed record AiResponseMessageDto(string Role, string Content);
 
@@ -44,4 +47,6 @@ public sealed record AiSourceDto(
     string DocumentTitle,
     string Excerpt,
     string SourceType,
-    DateOnly? Date);
+    DateOnly? Date,
+    string? DocumentDescription,
+    IReadOnlyList<string> SourceUrls);

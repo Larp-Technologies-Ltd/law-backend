@@ -1,5 +1,4 @@
 using Law.Application.Library;
-using Law.Domain.Entities;
 
 namespace Law.Application.UnitTests;
 
@@ -10,7 +9,8 @@ internal sealed class FakeDocumentReader : IDocumentReader
     public Pagination? Pagination { get; private set; }
     public CancellationToken CancellationToken { get; private set; }
     public int SourceLimit { get; private set; }
-    public IReadOnlyList<LegalDocument> Sources { get; init; } = [];
+    public IReadOnlyList<RetrievedSource> Sources { get; init; } = [];
+    public string? Question { get; private set; }
 
     public Task<PagedResponse<DocumentListItemDto>> GetPagedAsync(
         DocumentFilter filter, Pagination pagination, CancellationToken cancellationToken = default)
@@ -28,11 +28,12 @@ internal sealed class FakeDocumentReader : IDocumentReader
         return Task.FromResult<DocumentDetailsDto?>(null);
     }
 
-    public Task<IReadOnlyList<LegalDocument>> GetSourcesAsync(
-        DocumentFilter filter, int limit, CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<RetrievedSource>> FindRelevantSourcesAsync(
+        DocumentFilter filter, string question, int limit, CancellationToken cancellationToken = default)
     {
         Calls++;
         Filter = filter;
+        Question = question;
         SourceLimit = limit;
         CancellationToken = cancellationToken;
         cancellationToken.ThrowIfCancellationRequested();

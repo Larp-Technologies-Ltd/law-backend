@@ -1,5 +1,3 @@
-using Law.Domain.Entities;
-
 namespace Law.Application.Library;
 
 /// <summary>Read-only persistence port; queries are filtered and bounded before materialization.</summary>
@@ -12,8 +10,9 @@ public interface IDocumentReader
 
     Task<DocumentDetailsDto?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
-    Task<IReadOnlyList<LegalDocument>> GetSourcesAsync(
+    Task<IReadOnlyList<RetrievedSource>> FindRelevantSourcesAsync(
         DocumentFilter filter,
+        string question,
         int limit,
         CancellationToken cancellationToken = default);
 }

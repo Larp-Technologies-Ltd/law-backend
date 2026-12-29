@@ -42,13 +42,14 @@ public sealed class AIRequestTests
     public void Create_EnforcesMessageAndModelLimits()
     {
         var message = new AIMessage("user", new string('x', AIRequest.MaxMessageContentLength));
-        var messages = Enumerable.Repeat<AIMessage?>(message, AIRequest.MaxMessages).ToArray();
+        var messages = Enumerable.Repeat<AIMessage?>(new AIMessage("user", "x"), AIRequest.MaxMessages).ToArray();
 
         var valid = AIRequest.Create(messages, model: new string('m', AIRequest.MaxModelLength));
         Assert.Equal(AIRequest.MaxMessages, valid.Messages.Count);
 
         Assert.Throws<RequestValidationException>(() => AIRequest.Create([.. messages, message]));
         Assert.Throws<RequestValidationException>(() => AIRequest.Create([message with { Content = message.Content + "x" }]));
+        Assert.Throws<RequestValidationException>(() => AIRequest.Create([message, new AIMessage("user", "x")]));
         var modelError = Assert.Throws<RequestValidationException>(() =>
             AIRequest.Create([message], model: new string('m', AIRequest.MaxModelLength + 1)));
         Assert.Equal("model", modelError.Field);

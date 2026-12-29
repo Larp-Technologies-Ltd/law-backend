@@ -5,8 +5,13 @@ using Law.Infrastructure;
 using Law.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Mvc;
+using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
+
+var accessKey = builder.Configuration["AI:AccessKey"];
+if (builder.Environment.IsProduction() && (string.IsNullOrWhiteSpace(accessKey) || accessKey.Length < 32))
+    throw new InvalidOperationException("Для production необходимо настроить AI:AccessKey длиной не менее 32 символов.");
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? throw new InvalidOperationException("Строка подключения ConnectionStrings:DefaultConnection не настроена.");
@@ -16,6 +21,21 @@ builder.Services.AddInfrastructure(connectionString,
     builder.Configuration["AI:Provider"] ?? "stub",
     builder.Configuration["AI:Nvidia:ApiKey"]);
 builder.Services.AddControllers();
+builder.Services.AddScoped<AiAccessKeyFilter>();
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, cancellationToken) =>
+        await context.HttpContext.Response.WriteAsJsonAsync(
+            new ApiError("Превышен лимит AI-запросов.", 429), cancellationToken);
+    options.AddPolicy("ai", _ => RateLimitPartition.GetFixedWindowLimiter(
+        "ai-global", _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = builder.Environment.IsProduction() ? 10 : 1000,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0
+        }));
+});
 builder.Services.Configure<ApiBehaviorOptions>(options =>
 {
     options.InvalidModelStateResponseFactory = context =>
@@ -49,8 +69,11 @@ app.UseExceptionHandler(handler => handler.Run(async context =>
     context.Response.StatusCode = StatusCodes.Status500InternalServerError;
     await context.Response.WriteAsJsonAsync(new ApiError("Внутренняя ошибка сервера.", 500));
 }));
-app.UseHttpsRedirection();
+if (!builder.Environment.IsProduction())
+    app.UseHttpsRedirection();
+app.UseRouting();
 app.UseCors("Frontend");
+app.UseRateLimiter();
 app.UseStatusCodePages(async context =>
 {
     var response = context.HttpContext.Response;
@@ -61,6 +84,10 @@ app.UseStatusCodePages(async context =>
 
 app.MapControllers();
 app.MapGet("/health", () => Results.Ok());
+app.MapGet("/health/ready", async (AppDbContext database, CancellationToken cancellationToken) =>
+    await database.Database.CanConnectAsync(cancellationToken)
+        ? Results.Ok()
+        : Results.StatusCode(StatusCodes.Status503ServiceUnavailable));
 
 app.Run();
 

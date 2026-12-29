@@ -1,0 +1,81 @@
+# Production deployment
+
+`docker-compose.production.yml` is separate from local development. Postgres
+has no published port; API listens only on `127.0.0.1:18081` behind the existing
+NixOS Caddy service. The API container runs as non-root, with a read-only root,
+no added capabilities and bounded Docker logs.
+
+## Server setup
+
+Provision `~/law-backend/.env` outside Git, mode `0600`:
+
+```dotenv
+LAW_DB_PASSWORD=<random-hex>
+AI__AccessKey=<random-hex-at-least-32-characters>
+AI__Provider=nvidia
+AI__DefaultModel=qwen/qwen4-35b-a3b
+AI__Nvidia__ApiKey=<nvidia-key>
+LAW_FRONTEND_ORIGIN=https://samedy.xyz
+```
+
+Never expose `.env` or `AI__AccessKey` in a public client, repository, logs or
+image. `POST /api/ai/ask` requires header `X-API-Key`; documents and health are
+public. A shared client-side key is **not** real user authentication. AI
+requests are also limited globally to 10/minute and 2 concurrent calls per
+instance; these limits do not replace user accounts, quotas or billing alerts.
+
+DNS: `A law-api → 176.104.18.3` (for direct ACME, disable proxying). Inside the
+existing `services.caddy` in `/etc/nixos/configuration.nix`:
+
+```nix
+virtualHosts."law-api.samedy.xyz".extraConfig = ''
+  reverse_proxy 127.0.0.1:18081
+'';
+```
+
+Use `sudo nixos-rebuild switch --flake /etc/nixos#nixserver` after reviewing
+the change. The server must be reachable on 80/443 for automatic certificates.
+
+## CI/CD
+
+`.github/workflows/ci.yml` runs tests and an image smoke test first; on a push
+to `main` or manual dispatch for `main`, it builds an image tagged by the
+40-character commit and sends it and the production Compose file via SSH.
+The server verifies the image exists, creates a `pg_dump` and checks its
+manifest before replacing a running deployment, then waits for `/health/ready`.
+`/health` is liveness only; readiness checks Postgres connectivity. Startup
+currently performs migrations, so schema changes can delay startup. Review
+migrations and restore procedures before updating production.
+
+The GitHub deployment key is restricted in `authorized_keys`:
+
+```text
+restrict,command="/home/samedy/law-backend/receive-release.sh" ssh-ed25519 ...
+```
+
+`receive-release.sh` accepts only `deploy <40-character-sha>`. It is installed
+on the server separately; updates to this script require an explicit secure
+administrative installation. The server user belongs to the Docker group,
+which is effectively root-equivalent: protect GitHub `main`, workflow changes,
+and deployment secrets accordingly. The forced command is defense in depth,
+not isolation from malicious code already approved for deployment.
+
+Required repository secrets: `DEPLOY_HOST`, `DEPLOY_SSH_KEY` and
+`DEPLOY_KNOWN_HOSTS`. The host key must be verified out-of-band; do not disable
+strict host verification. Never put database or NVIDIA secrets in the workflow.
+
+## Operations and recovery
+
+Backups reside in `~/law-backend/backups/`; a pre-deploy backup is retained
+for every update. They contain database data and are not automatically pruned
+or copied off-host. Configure separate encrypted off-host backups and rehearse
+restores before relying on this in production.
+
+On a failed deployment, inspect `docker compose` logs and the retained backup.
+Do not blindly deploy an older image against a newer schema; restore the
+matching database backup and application image together, after confirming
+which data would be lost. A manifest check is not a full restore test.
+
+The initial official-document dataset is imported separately using
+`tools/legal-import/README.md`; it is not embedded in an image or automatically
+overwritten on redeploy.

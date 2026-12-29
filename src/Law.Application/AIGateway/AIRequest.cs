@@ -10,6 +10,7 @@ public sealed record AIRequest
 {
     public const int MaxMessages = 100;
     public const int MaxMessageContentLength = 32768;
+    public const int MaxTotalContentLength = 32768;
     public const int MaxModelLength = 128;
     public const string DefaultModel = "stub";
 
@@ -37,6 +38,7 @@ public sealed record AIRequest
             throw new RequestValidationException("messages", $"Список сообщений не должен содержать больше {MaxMessages} элементов.");
 
         var normalized = new AIMessage[messages.Count];
+        var totalContentLength = 0;
         for (var index = 0; index < messages.Count; index++)
         {
             var message = messages[index];
@@ -52,6 +54,10 @@ public sealed record AIRequest
 
             if (message.Content.Length > MaxMessageContentLength)
                 throw new RequestValidationException("messages", $"Содержимое сообщения не должно превышать {MaxMessageContentLength} символов.");
+
+            totalContentLength += message.Content.Length;
+            if (totalContentLength > MaxTotalContentLength)
+                throw new RequestValidationException("messages", $"Общий размер сообщений не должен превышать {MaxTotalContentLength} символов.");
 
             normalized[index] = new AIMessage(role, message.Content);
         }

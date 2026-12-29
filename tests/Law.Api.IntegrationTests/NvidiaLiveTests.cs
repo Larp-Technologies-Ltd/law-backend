@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Law.Domain.Entities;
 
 namespace Law.Api.IntegrationTests;
@@ -33,5 +34,20 @@ public sealed class NvidiaLiveTests(LawApiFixture fixture) : IClassFixture<LawAp
         });
         Assert.True(response.StatusCode == HttpStatusCode.OK,
             $"Model {model}: backend returned {(int)response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal("provider", json.RootElement.GetProperty("usage").GetProperty("source").GetString());
+        var sources = json.RootElement.GetProperty("sources").EnumerateArray()
+            .ToDictionary(source => source.GetProperty("citationId").GetGuid());
+        var claims = json.RootElement.GetProperty("claims").EnumerateArray().ToArray();
+        Assert.NotEmpty(claims);
+        Assert.All(claims, claim =>
+        {
+            foreach (var id in claim.GetProperty("citationIds").EnumerateArray())
+            {
+                var source = sources[id.GetGuid()];
+                Assert.Equal(document.Id, source.GetProperty("documentId").GetGuid());
+                Assert.Contains(source.GetProperty("excerpt").GetString()!, document.Content!);
+            }
+        });
     }
 }

@@ -1,0 +1,51 @@
+services:
+  api:
+    image: law-api:${LAW_IMAGE_TAG:?Set LAW_IMAGE_TAG}
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=law;Username=law;Password=${LAW_DB_PASSWORD:?Set LAW_DB_PASSWORD}
+      AI__Provider: ${AI__Provider:-stub}
+      AI__DefaultModel: ${AI__DefaultModel:-stub}
+      AI__Nvidia__ApiKey: ${AI__Nvidia__ApiKey:-}
+      AI__AccessKey: ${AI__AccessKey:?Set AI__AccessKey}
+      Cors__AllowedOrigins__0: ${LAW_FRONTEND_ORIGIN:-https://samedy.xyz}
+    ports:
+      - "127.0.0.1:18081:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: law
+      POSTGRES_USER: law
+      POSTGRES_PASSWORD: ${LAW_DB_PASSWORD:?Set LAW_DB_PASSWORD}
+    volumes:
+      - law_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U law -d law"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+volumes:
+  law_data:
