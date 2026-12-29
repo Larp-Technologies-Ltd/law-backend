@@ -60,7 +60,15 @@ public sealed class AiEndpointTests : IClassFixture<LawApiFixture>
         var choice = root.GetProperty("choices")[0];
         Assert.Equal("assistant", choice.GetProperty("message").GetProperty("role").GetString());
         Assert.Contains("Civil Code", choice.GetProperty("message").GetProperty("content").GetString());
-        Assert.Equal("stop", choice.GetProperty("finishReason").GetString());
+        Assert.Equal("stop", choice.GetProperty("finish_reason").GetString());
+        Assert.False(choice.TryGetProperty("finishReason", out _));
+
+        var usage = root.GetProperty("usage");
+        Assert.True(usage.GetProperty("promptTokens").GetInt32() > 0);
+        Assert.True(usage.GetProperty("completionTokens").GetInt32() > 0);
+        Assert.Equal(
+            usage.GetProperty("promptTokens").GetInt32() + usage.GetProperty("completionTokens").GetInt32(),
+            usage.GetProperty("totalTokens").GetInt32());
 
         var source = root.GetProperty("sources")[0];
         Assert.Equal(document.Id, source.GetProperty("documentId").GetGuid());
@@ -114,5 +122,29 @@ public sealed class AiEndpointTests : IClassFixture<LawApiFixture>
 
         var invalidCountryResponse = await _fixture.Client.PostAsJsonAsync("/api/ai/ask", invalidCountry);
         Assert.Equal(HttpStatusCode.BadRequest, invalidCountryResponse.StatusCode);
+
+        var nullMessage = new
+        {
+            messages = new object?[] { null }
+        };
+
+        var nullMessageResponse = await _fixture.Client.PostAsJsonAsync("/api/ai/ask", nullMessage);
+        Assert.Equal(HttpStatusCode.BadRequest, nullMessageResponse.StatusCode);
+
+        var noUserMessage = new
+        {
+            messages = new[] { new { role = "assistant", content = "Question" } }
+        };
+
+        var noUserMessageResponse = await _fixture.Client.PostAsJsonAsync("/api/ai/ask", noUserMessage);
+        Assert.Equal(HttpStatusCode.BadRequest, noUserMessageResponse.StatusCode);
+
+        var blankContent = new
+        {
+            messages = new[] { new { role = "user", content = "   " } }
+        };
+
+        var blankContentResponse = await _fixture.Client.PostAsJsonAsync("/api/ai/ask", blankContent);
+        Assert.Equal(HttpStatusCode.BadRequest, blankContentResponse.StatusCode);
     }
 }

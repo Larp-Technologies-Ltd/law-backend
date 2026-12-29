@@ -29,6 +29,11 @@ public sealed class DocumentService : IDocumentService
         if (pageSize < 1 || pageSize > MaxPageSize)
             throw new ArgumentOutOfRangeException(nameof(pageSize), $"Размер страницы должен быть от 1 до {MaxPageSize}.");
 
+        var offset = ((long)page - 1) * pageSize;
+
+        if (offset > int.MaxValue)
+            throw new ArgumentOutOfRangeException(nameof(page), "Номер страницы слишком велик.");
+
         string? normalizedCountryCode = null;
 
         if (!string.IsNullOrWhiteSpace(countryCode))

@@ -40,6 +40,7 @@ public sealed class StubAIGateway : IAIGateway
 
         var documents = await query
             .OrderByDescending(document => document.CreatedAtUtc)
+            .ThenBy(document => document.Id)
             .Take(MaxSources)
             .ToListAsync(cancellationToken);
 

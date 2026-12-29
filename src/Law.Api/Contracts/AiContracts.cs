@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Law.Api.Contracts;
 
 public sealed record AiChatMessageDto(string Role, string Content);
@@ -16,12 +18,15 @@ public sealed record AiAskResponse(
     IReadOnlyList<AiChoiceDto> Choices,
     IReadOnlyList<AiSourceDto> Sources,
     string Disclaimer,
-    DateOnly Date);
+    DateOnly Date,
+    AiUsageDto Usage);
 
 public sealed record AiChoiceDto(
     int Index,
     AiResponseMessageDto Message,
-    string FinishReason);
+    [property: JsonPropertyName("finish_reason")] string FinishReason);
+
+public sealed record AiUsageDto(int PromptTokens, int CompletionTokens, int TotalTokens);
 
 public sealed record AiResponseMessageDto(string Role, string Content);
 

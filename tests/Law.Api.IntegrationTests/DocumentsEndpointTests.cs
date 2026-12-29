@@ -74,6 +74,18 @@ public sealed class DocumentsEndpointTests : IClassFixture<LawApiFixture>
 
         var invalidPagination = await _fixture.Client.GetAsync("/api/documents?page=0");
         Assert.Equal(HttpStatusCode.BadRequest, invalidPagination.StatusCode);
+
+        var invalidPageSize = await _fixture.Client.GetAsync("/api/documents?pageSize=101");
+        Assert.Equal(HttpStatusCode.BadRequest, invalidPageSize.StatusCode);
+
+        var zeroPageSize = await _fixture.Client.GetAsync("/api/documents?pageSize=0");
+        Assert.Equal(HttpStatusCode.BadRequest, zeroPageSize.StatusCode);
+
+        var overflowingPage = await _fixture.Client.GetAsync("/api/documents?page=21474838&pageSize=100");
+        Assert.Equal(HttpStatusCode.BadRequest, overflowingPage.StatusCode);
+
+        var invalidTopic = await _fixture.Client.GetAsync("/api/documents?topic=not-a-guid");
+        Assert.Equal(HttpStatusCode.BadRequest, invalidTopic.StatusCode);
     }
 
     [Fact]

@@ -35,7 +35,14 @@ public sealed class DocumentsController : ControllerBase
         }
         catch (ArgumentException exception)
         {
-            ModelState.AddModelError("filter", exception.Message);
+            var key = exception.ParamName switch
+            {
+                "page" => "page",
+                "pageSize" => "pageSize",
+                _ => "country"
+            };
+
+            ModelState.AddModelError(key, exception.Message);
             return ValidationProblem(ModelState);
         }
     }

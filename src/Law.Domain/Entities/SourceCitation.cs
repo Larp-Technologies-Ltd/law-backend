@@ -2,6 +2,8 @@ namespace Law.Domain.Entities;
 
 public sealed class SourceCitation : BaseEntity
 {
+    public const int ExcerptMaxLength = 8192;
+
     public string Excerpt { get; private set; } = null!;
 
     public Guid LegalDocumentId { get; private set; }
@@ -25,6 +27,9 @@ public sealed class SourceCitation : BaseEntity
         if (string.IsNullOrWhiteSpace(cleanExcerpt))
             throw new ArgumentException("Цитата не может быть пустой.", nameof(excerpt));
 
+        if (cleanExcerpt.Length > ExcerptMaxLength)
+            throw new ArgumentException($"Цитата не должна превышать {ExcerptMaxLength} символов.", nameof(excerpt));
+
         if (legalDocument is null)
             throw new ArgumentNullException(nameof(legalDocument));
 
@@ -37,6 +42,9 @@ public sealed class SourceCitation : BaseEntity
 
         if (string.IsNullOrWhiteSpace(cleanExcerpt))
             throw new ArgumentException("Цитата не может быть пустой.", nameof(excerpt));
+
+        if (cleanExcerpt.Length > ExcerptMaxLength)
+            throw new ArgumentException($"Цитата не должна превышать {ExcerptMaxLength} символов.", nameof(excerpt));
 
         Excerpt = cleanExcerpt;
     }

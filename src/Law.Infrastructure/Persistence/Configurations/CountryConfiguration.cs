@@ -12,7 +12,7 @@ public sealed class CountryConfiguration : IEntityTypeConfiguration<Country>
         builder.HasKey(country => country.Id);
         builder.Property(country => country.Id).ValueGeneratedNever();
         builder.Property(country => country.CreatedAtUtc).IsRequired();
-        builder.Property(country => country.Name).IsRequired().HasMaxLength(256);
+        builder.Property(country => country.Name).IsRequired().HasMaxLength(Country.NameMaxLength);
         builder.Property(country => country.Code)
             .HasConversion(code => code.Value, value => CountryCode.Create(value))
             .IsRequired()

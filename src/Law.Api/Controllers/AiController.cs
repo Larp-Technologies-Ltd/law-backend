@@ -11,8 +11,21 @@ public sealed class AiController : ControllerBase
 {
     private const string StubModel = "stub";
     private const string LocalSourceType = "наша база";
+    private const int MaxMessages = 100;
+    private const int MaxMessageContentLength = 32768;
+    private const int MaxModelLength = 128;
+
     private const string Disclaimer =
         "Ответ носит информационный характер и не является юридической консультацией. Проверяйте актуальность источников.";
+
+    private static readonly HashSet<string> AllowedRoles = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "system",
+        "user",
+        "assistant",
+        "tool",
+        "developer"
+    };
 
     private readonly IAIGateway _aiGateway;
 
@@ -26,24 +39,65 @@ public sealed class AiController : ControllerBase
         [FromBody] AiAskRequest request,
         CancellationToken cancellationToken = default)
     {
+        if (request is null)
+        {
+            ModelState.AddModelError(string.Empty, "Тело запроса обязательно.");
+            return ValidationProblem(ModelState);
+        }
+
         if (request.Messages is null || request.Messages.Count == 0)
         {
             ModelState.AddModelError("messages", "Список сообщений не может быть пустым.");
             return ValidationProblem(ModelState);
         }
 
-        if (request.Messages.Any(message => message is null))
+        if (request.Messages.Count > MaxMessages)
         {
-            ModelState.AddModelError("messages", "Список сообщений не должен содержать null-элементы.");
+            ModelState.AddModelError("messages", $"Список сообщений не должен содержать больше {MaxMessages} элементов.");
             return ValidationProblem(ModelState);
         }
 
-        var userMessage = request.Messages.LastOrDefault(message =>
-            string.Equals(message.Role, "user", StringComparison.OrdinalIgnoreCase));
-
-        if (userMessage is null || string.IsNullOrWhiteSpace(userMessage.Content))
+        foreach (var message in request.Messages)
         {
-            ModelState.AddModelError("messages", "В запросе должно быть непустое сообщение пользователя (role = user).");
+            if (message is null)
+            {
+                ModelState.AddModelError("messages", "Список сообщений не должен содержать null-элементы.");
+                return ValidationProblem(ModelState);
+            }
+
+            if (string.IsNullOrWhiteSpace(message.Role) || !AllowedRoles.Contains(message.Role.Trim()))
+            {
+                ModelState.AddModelError("messages", "Роль сообщения должна быть одной из: system, user, assistant, tool, developer.");
+                return ValidationProblem(ModelState);
+            }
+
+            if (string.IsNullOrWhiteSpace(message.Content))
+            {
+                ModelState.AddModelError("messages", "Содержимое сообщения не может быть пустым.");
+                return ValidationProblem(ModelState);
+            }
+
+            if (message.Content.Length > MaxMessageContentLength)
+            {
+                ModelState.AddModelError("messages", $"Содержимое сообщения не должно превышать {MaxMessageContentLength} символов.");
+                return ValidationProblem(ModelState);
+            }
+        }
+
+        var userMessage = request.Messages.LastOrDefault(message =>
+            string.Equals(message.Role.Trim(), "user", StringComparison.OrdinalIgnoreCase));
+
+        if (userMessage is null)
+        {
+            ModelState.AddModelError("messages", "В запросе должно быть сообщение пользователя (role = user).");
+            return ValidationProblem(ModelState);
+        }
+
+        var model = string.IsNullOrWhiteSpace(request.Model) ? StubModel : request.Model.Trim();
+
+        if (model.Length > MaxModelLength)
+        {
+            ModelState.AddModelError("model", $"Название модели не должно превышать {MaxModelLength} символов.");
             return ValidationProblem(ModelState);
         }
 
@@ -63,10 +117,10 @@ public sealed class AiController : ControllerBase
         }
 
         var aiRequest = new AIRequest(
-            request.Messages.Select(message => new AIMessage(message.Role, message.Content)).ToArray(),
+            request.Messages.Select(message => new AIMessage(message.Role.Trim(), message.Content)).ToArray(),
             normalizedCountryCode,
             request.Topic,
-            request.Model);
+            model);
 
         var answer = await _aiGateway.AskAsync(aiRequest, cancellationToken);
 
@@ -80,11 +134,13 @@ public sealed class AiController : ControllerBase
 
         var createdAt = DateTimeOffset.UtcNow;
         var date = DateOnly.FromDateTime(createdAt.UtcDateTime);
+        var promptTokens = request.Messages.Sum(message => EstimateTokens(message.Content));
+        var completionTokens = EstimateTokens(answer.Text);
         var response = new AiAskResponse(
             $"chatcmpl-stub-{Guid.NewGuid():N}",
             "chat.completion",
             createdAt.ToUnixTimeSeconds(),
-            string.IsNullOrWhiteSpace(request.Model) ? StubModel : request.Model,
+            model,
             new[]
             {
                 new AiChoiceDto(
@@ -102,8 +158,14 @@ public sealed class AiController : ControllerBase
                     citation.LegalDocument.AdoptedAt))
                 .ToArray(),
             Disclaimer,
-            date);
+            date,
+            new AiUsageDto(promptTokens, completionTokens, promptTokens + completionTokens));
 
         return Ok(response);
+    }
+
+    private static int EstimateTokens(string text)
+    {
+        return Math.Max(1, (int)Math.Ceiling(text.Length / 4.0));
     }
 }

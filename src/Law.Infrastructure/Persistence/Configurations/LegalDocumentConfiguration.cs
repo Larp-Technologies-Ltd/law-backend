@@ -16,7 +16,7 @@ public sealed class LegalDocumentConfiguration : IEntityTypeConfiguration<LegalD
         builder.Property(document => document.Title)
             .HasConversion(title => title.Value, value => DocumentTitle.Create(value))
             .IsRequired()
-            .HasMaxLength(512);
+            .HasMaxLength(DocumentTitle.MaxLength);
         builder.Property(document => document.Description).HasMaxLength(LegalDocument.DescriptionMaxLength);
         builder.Property(document => document.Content).HasMaxLength(LegalDocument.ContentMaxLength);
         builder.Property(document => document.Type).IsRequired().HasMaxLength(LegalDocument.TypeMaxLength);

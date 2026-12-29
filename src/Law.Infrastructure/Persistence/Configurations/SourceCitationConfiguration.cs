@@ -11,7 +11,7 @@ public sealed class SourceCitationConfiguration : IEntityTypeConfiguration<Sourc
         builder.HasKey(citation => citation.Id);
         builder.Property(citation => citation.Id).ValueGeneratedNever();
         builder.Property(citation => citation.CreatedAtUtc).IsRequired();
-        builder.Property(citation => citation.Excerpt).IsRequired().HasMaxLength(8192);
+        builder.Property(citation => citation.Excerpt).IsRequired().HasMaxLength(SourceCitation.ExcerptMaxLength);
 
         builder.HasOne(citation => citation.LegalDocument)
             .WithMany()

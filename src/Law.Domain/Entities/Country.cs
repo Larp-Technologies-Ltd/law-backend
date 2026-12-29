@@ -4,6 +4,8 @@ namespace Law.Domain.Entities;
 
 public sealed class Country : BaseEntity
 {
+    public const int NameMaxLength = 256;
+
     public string Name { get; private set; } = null!;
 
     public CountryCode Code { get; private set; } = null!;
@@ -23,6 +25,9 @@ public sealed class Country : BaseEntity
 
         if (string.IsNullOrWhiteSpace(cleanName))
             throw new ArgumentException("Название страны не может быть пустым.", nameof(name));
+
+        if (cleanName.Length > NameMaxLength)
+            throw new ArgumentException($"Название страны не должно превышать {NameMaxLength} символов.", nameof(name));
 
         var countryCode = CountryCode.Create(code);
 
