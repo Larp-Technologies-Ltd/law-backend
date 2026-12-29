@@ -6,7 +6,7 @@ namespace Law.Domain.UnitTests;
 public class LegalAnswerTests
 {
     private static LegalDocument CreateDocument() =>
-        LegalDocument.Create("Civil Code", Country.Create("Russia", "RU"), Topic.Create("Civil law"));
+        LegalDocument.Create("Civil Code", Country.Create("Russia", "RU"), Topic.Create("Civil law"), "Code");
 
     private static SourceCitation CreateCitation(LegalDocument? document = null) =>
         SourceCitation.Create("  Article 1  ", document ?? CreateDocument());

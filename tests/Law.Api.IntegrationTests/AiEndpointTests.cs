@@ -1,0 +1,118 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Law.Domain.Entities;
+
+namespace Law.Api.IntegrationTests;
+
+public sealed class AiEndpointTests : IClassFixture<LawApiFixture>
+{
+    private readonly LawApiFixture _fixture;
+
+    public AiEndpointTests(LawApiFixture fixture)
+    {
+        _fixture = fixture;
+    }
+
+    [Fact]
+    public async Task Ask_ReturnsOpenAiCompatibleAnswerWithSources_WhenDocumentsExist()
+    {
+        await _fixture.ResetDatabaseAsync();
+
+        var country = Country.Create("Russia", "RU");
+        var topic = Topic.Create("Civil law");
+        var document = LegalDocument.Create(
+            "Civil Code",
+            country,
+            topic,
+            "Code",
+            "Civil legislation description",
+            "Article 1. Civil legislation is based on equality of participants.",
+            adoptedAt: new DateOnly(1994, 11, 30));
+
+        await _fixture.SeedAsync(db =>
+        {
+            db.Add(document);
+            return Task.CompletedTask;
+        });
+
+        var request = new
+        {
+            model = "test-model",
+            messages = new[] { new { role = "user", content = "What is civil legislation?" } },
+            country = "RU",
+            topic = topic.Id
+        };
+
+        var response = await _fixture.Client.PostAsJsonAsync("/api/ai/ask", request);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var root = json.RootElement;
+
+        Assert.StartsWith("chatcmpl-stub-", root.GetProperty("id").GetString());
+        Assert.Equal("chat.completion", root.GetProperty("object").GetString());
+        Assert.Equal("test-model", root.GetProperty("model").GetString());
+        Assert.True(root.GetProperty("created").GetInt64() > 0);
+        Assert.False(string.IsNullOrWhiteSpace(root.GetProperty("disclaimer").GetString()));
+        Assert.Equal(DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd"), root.GetProperty("date").GetString());
+
+        var choice = root.GetProperty("choices")[0];
+        Assert.Equal("assistant", choice.GetProperty("message").GetProperty("role").GetString());
+        Assert.Contains("Civil Code", choice.GetProperty("message").GetProperty("content").GetString());
+        Assert.Equal("stop", choice.GetProperty("finishReason").GetString());
+
+        var source = root.GetProperty("sources")[0];
+        Assert.Equal(document.Id, source.GetProperty("documentId").GetGuid());
+        Assert.Equal("Civil Code", source.GetProperty("documentTitle").GetString());
+        Assert.Equal("наша база", source.GetProperty("sourceType").GetString());
+        Assert.Equal("1994-11-30", source.GetProperty("date").GetString());
+        Assert.Contains("Article 1", source.GetProperty("excerpt").GetString());
+    }
+
+    [Fact]
+    public async Task Ask_ReturnsNotFound_WhenNoSourcesMatchFilters()
+    {
+        await _fixture.ResetDatabaseAsync();
+
+        var country = Country.Create("Russia", "RU");
+        var topic = Topic.Create("Civil law");
+        var document = LegalDocument.Create("Civil Code", country, topic, "Code", content: "Content");
+
+        await _fixture.SeedAsync(db =>
+        {
+            db.Add(document);
+            return Task.CompletedTask;
+        });
+
+        var request = new
+        {
+            messages = new[] { new { role = "user", content = "Question" } },
+            country = "BY"
+        };
+
+        var response = await _fixture.Client.PostAsJsonAsync("/api/ai/ask", request);
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Ask_ReturnsBadRequest_ForInvalidRequest()
+    {
+        var emptyMessages = new
+        {
+            messages = Array.Empty<object>()
+        };
+
+        var emptyResponse = await _fixture.Client.PostAsJsonAsync("/api/ai/ask", emptyMessages);
+        Assert.Equal(HttpStatusCode.BadRequest, emptyResponse.StatusCode);
+
+        var invalidCountry = new
+        {
+            messages = new[] { new { role = "user", content = "Question" } },
+            country = "INVALID"
+        };
+
+        var invalidCountryResponse = await _fixture.Client.PostAsJsonAsync("/api/ai/ask", invalidCountry);
+        Assert.Equal(HttpStatusCode.BadRequest, invalidCountryResponse.StatusCode);
+    }
+}

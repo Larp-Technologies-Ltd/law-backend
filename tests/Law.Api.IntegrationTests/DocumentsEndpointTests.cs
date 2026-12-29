@@ -1,0 +1,137 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Law.Application.Library;
+using Law.Domain.Entities;
+using Law.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace Law.Api.IntegrationTests;
+
+public sealed class DocumentsEndpointTests : IClassFixture<LawApiFixture>
+{
+    private readonly LawApiFixture _fixture;
+
+    public DocumentsEndpointTests(LawApiFixture fixture)
+    {
+        _fixture = fixture;
+    }
+
+    [Fact]
+    public async Task GetDocuments_ReturnsPaginatedArrayAndSupportsFilters()
+    {
+        await _fixture.ResetDatabaseAsync();
+
+        var russia = Country.Create("Russia", "RU");
+        var belarus = Country.Create("Belarus", "BY");
+        var civilLaw = Topic.Create("Civil law");
+        var criminalLaw = Topic.Create("Criminal law");
+        var first = LegalDocument.Create("Civil Code", russia, civilLaw, "Code");
+        var second = LegalDocument.Create("Criminal Code", russia, criminalLaw, "Code");
+        var third = LegalDocument.Create("Civil Code of Belarus", belarus, civilLaw, "Code");
+
+        await _fixture.SeedAsync(db =>
+        {
+            db.AddRange(russia, belarus, civilLaw, criminalLaw, first, second, third);
+            return Task.CompletedTask;
+        });
+
+        var paged = await _fixture.Client.GetFromJsonAsync<PagedResponse<DocumentListItemDto>>(
+            "/api/documents?page=1&pageSize=2");
+
+        Assert.NotNull(paged);
+        Assert.Equal(3, paged!.Total);
+        Assert.Equal(1, paged.Page);
+        Assert.Equal(2, paged.PageSize);
+        Assert.Equal(2, paged.Items.Count);
+        Assert.All(paged.Items, item =>
+        {
+            Assert.NotEqual(Guid.Empty, item.Id);
+            Assert.False(string.IsNullOrWhiteSpace(item.Title));
+            Assert.False(string.IsNullOrWhiteSpace(item.Country.Code));
+            Assert.False(string.IsNullOrWhiteSpace(item.Topic.Name));
+        });
+
+        var byCountry = await _fixture.Client.GetFromJsonAsync<PagedResponse<DocumentListItemDto>>(
+            "/api/documents?country=ru");
+        Assert.NotNull(byCountry);
+        Assert.Equal(2, byCountry!.Total);
+        Assert.All(byCountry.Items, item => Assert.Equal("RU", item.Country.Code));
+
+        var byTopic = await _fixture.Client.GetFromJsonAsync<PagedResponse<DocumentListItemDto>>(
+            $"/api/documents?topic={civilLaw.Id}");
+        Assert.NotNull(byTopic);
+        Assert.Equal(2, byTopic!.Total);
+
+        var byCountryAndTopic = await _fixture.Client.GetFromJsonAsync<PagedResponse<DocumentListItemDto>>(
+            $"/api/documents?country=RU&topic={civilLaw.Id}");
+        Assert.NotNull(byCountryAndTopic);
+        Assert.Equal(1, byCountryAndTopic!.Total);
+        Assert.Equal("Civil Code", byCountryAndTopic.Items[0].Title);
+
+        var invalidCountry = await _fixture.Client.GetAsync("/api/documents?country=INVALID");
+        Assert.Equal(HttpStatusCode.BadRequest, invalidCountry.StatusCode);
+
+        var invalidPagination = await _fixture.Client.GetAsync("/api/documents?page=0");
+        Assert.Equal(HttpStatusCode.BadRequest, invalidPagination.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetDocumentById_ReturnsFullDetailsOrNotFound()
+    {
+        await _fixture.ResetDatabaseAsync();
+
+        var country = Country.Create("Russia", "RU");
+        var topic = Topic.Create("Civil law");
+        var document = LegalDocument.Create(
+            "Civil Code",
+            country,
+            topic,
+            "Code",
+            "Civil legislation description",
+            "Full document content",
+            new DateOnly(1994, 11, 30),
+            new DateOnly(1995, 1, 1),
+            null);
+        var lawSource = LawSource.Create(
+            "Official portal",
+            "https://pravo.gov.ru",
+            "Official",
+            new DateOnly(2024, 1, 1),
+            "State legal portal");
+        document.AddLawSource(lawSource);
+
+        await _fixture.SeedAsync(db =>
+        {
+            db.Add(document);
+            return Task.CompletedTask;
+        });
+
+        var response = await _fixture.Client.GetAsync($"/api/documents/{document.Id}");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var root = json.RootElement;
+
+        Assert.Equal(document.Id, root.GetProperty("id").GetGuid());
+        Assert.Equal("Civil Code", root.GetProperty("title").GetString());
+        Assert.Equal("Civil legislation description", root.GetProperty("description").GetString());
+        Assert.Equal("Full document content", root.GetProperty("content").GetString());
+        Assert.Equal("Code", root.GetProperty("type").GetString());
+        Assert.Equal("1994-11-30", root.GetProperty("adoptedAt").GetString());
+        Assert.Equal("1995-01-01", root.GetProperty("effectiveFrom").GetString());
+        Assert.Equal(JsonValueKind.Null, root.GetProperty("effectiveTo").ValueKind);
+        Assert.Equal("RU", root.GetProperty("country").GetProperty("code").GetString());
+        Assert.Equal("Civil law", root.GetProperty("topic").GetProperty("name").GetString());
+
+        var sources = root.GetProperty("lawSources");
+        Assert.Equal(1, sources.GetArrayLength());
+        Assert.Equal("Official portal", sources[0].GetProperty("name").GetString());
+        Assert.Equal("https://pravo.gov.ru", sources[0].GetProperty("url").GetString());
+        Assert.Equal("Official", sources[0].GetProperty("type").GetString());
+        Assert.Equal("State legal portal", sources[0].GetProperty("description").GetString());
+
+        var missing = await _fixture.Client.GetAsync($"/api/documents/{Guid.NewGuid()}");
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+    }
+}

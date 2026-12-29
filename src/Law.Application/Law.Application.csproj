@@ -4,6 +4,9 @@
     <ProjectReference Include="..\Law.Domain\Law.Domain.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+  </ItemGroup>
+
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>

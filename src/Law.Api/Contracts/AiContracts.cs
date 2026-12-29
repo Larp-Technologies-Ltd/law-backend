@@ -1,0 +1,34 @@
+namespace Law.Api.Contracts;
+
+public sealed record AiChatMessageDto(string Role, string Content);
+
+public sealed record AiAskRequest(
+    string? Model,
+    IReadOnlyList<AiChatMessageDto>? Messages,
+    string? Country = null,
+    Guid? Topic = null);
+
+public sealed record AiAskResponse(
+    string Id,
+    string Object,
+    long Created,
+    string Model,
+    IReadOnlyList<AiChoiceDto> Choices,
+    IReadOnlyList<AiSourceDto> Sources,
+    string Disclaimer,
+    DateOnly Date);
+
+public sealed record AiChoiceDto(
+    int Index,
+    AiResponseMessageDto Message,
+    string FinishReason);
+
+public sealed record AiResponseMessageDto(string Role, string Content);
+
+public sealed record AiSourceDto(
+    Guid CitationId,
+    Guid DocumentId,
+    string DocumentTitle,
+    string Excerpt,
+    string SourceType,
+    DateOnly? Date);

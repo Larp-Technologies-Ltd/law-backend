@@ -1,0 +1,43 @@
+namespace Law.Application.Library;
+
+public sealed record PagedResponse<T>(
+    IReadOnlyList<T> Items,
+    int Total,
+    int Page,
+    int PageSize);
+
+public sealed record CountryDto(Guid Id, string Code, string Name);
+
+public sealed record TopicDto(Guid Id, string Name);
+
+public sealed record LawSourceDto(
+    Guid Id,
+    string Name,
+    string Url,
+    string Type,
+    DateOnly? PublishedAt,
+    string? Description);
+
+public sealed record DocumentListItemDto(
+    Guid Id,
+    string Title,
+    string Type,
+    string? Description,
+    DateOnly? AdoptedAt,
+    DateOnly? EffectiveFrom,
+    DateOnly? EffectiveTo,
+    CountryDto Country,
+    TopicDto Topic);
+
+public sealed record DocumentDetailsDto(
+    Guid Id,
+    string Title,
+    string Type,
+    string? Description,
+    string? Content,
+    DateOnly? AdoptedAt,
+    DateOnly? EffectiveFrom,
+    DateOnly? EffectiveTo,
+    CountryDto Country,
+    TopicDto Topic,
+    IReadOnlyList<LawSourceDto> LawSources);
