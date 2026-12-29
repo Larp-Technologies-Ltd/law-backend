@@ -1,114 +1,60 @@
 using Law.Application.Library;
-using Law.Domain.Entities;
+using Law.Application.Validation;
 
 namespace Law.Application.UnitTests;
 
-public class DocumentServiceTests
+public sealed class DocumentServiceTests
 {
-    [Fact]
-    public async Task GetDocumentsAsync_ValidatesPagination()
+    [Theory]
+    [InlineData(null, 0, 20, "page")]
+    [InlineData(null, 1, 0, "pageSize")]
+    [InlineData(null, 1, 101, "pageSize")]
+    [InlineData(null, 21474838, 100, "page")]
+    [InlineData("INVALID", 1, 20, "country")]
+    public async Task InvalidRequest_IsRejectedBeforeReading(string? country, int page, int pageSize, string field)
     {
-        var repository = new FakeDocumentRepository();
-        var service = new DocumentService(repository);
+        var reader = new FakeDocumentReader();
+        var service = new DocumentService(reader);
 
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => service.GetDocumentsAsync(null, null, 0, 20));
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => service.GetDocumentsAsync(null, null, 1, 0));
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => service.GetDocumentsAsync(null, null, 1, 101));
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => service.GetDocumentsAsync(null, null, 21474838, 100));
-        await Assert.ThrowsAsync<ArgumentException>(() => service.GetDocumentsAsync("INVALID", null, 1, 20));
+        var error = await Assert.ThrowsAsync<RequestValidationException>(
+            () => service.GetDocumentsAsync(country, null, page, pageSize));
 
-        Assert.Equal(0, repository.Calls);
+        Assert.Equal(field, error.Field);
+        Assert.Equal(0, reader.Calls);
     }
 
     [Fact]
-    public async Task GetDocumentsAsync_NormalizesCountryAndMapsList()
+    public async Task GetDocuments_NormalizesFilterAndPassesPaginationAndCancellation()
     {
-        var country = Country.Create("Russia", "RU");
-        var topic = Topic.Create("Civil law");
-        var document = LegalDocument.Create("Civil Code", country, topic, "Code", "Description");
-        var repository = new FakeDocumentRepository
-        {
-            Items = new[] { document },
-            Total = 1
-        };
-        var service = new DocumentService(repository);
+        var reader = new FakeDocumentReader();
+        var service = new DocumentService(reader);
+        var topic = Guid.NewGuid();
+        using var cancellation = new CancellationTokenSource();
 
-        var result = await service.GetDocumentsAsync(" ru ", topic.Id, 2, 10);
+        var result = await service.GetDocumentsAsync(" ru ", topic, 2, 10, cancellation.Token);
 
-        Assert.Equal("RU", repository.LastCountryCode);
-        Assert.Equal(topic.Id, repository.LastTopicId);
+        Assert.Equal("RU", reader.Filter!.Country!.Value);
+        Assert.Equal(topic, reader.Filter.TopicId);
+        Assert.Equal(10, reader.Pagination!.Offset);
         Assert.Equal(2, result.Page);
         Assert.Equal(10, result.PageSize);
-        Assert.Equal(1, result.Total);
-        var item = Assert.Single(result.Items);
-        Assert.Equal(document.Id, item.Id);
-        Assert.Equal("Civil Code", item.Title);
-        Assert.Equal("Code", item.Type);
-        Assert.Equal("RU", item.Country.Code);
-        Assert.Equal("Civil law", item.Topic.Name);
+        Assert.Equal(cancellation.Token, reader.CancellationToken);
     }
 
     [Fact]
-    public async Task GetDocumentByIdAsync_ReturnsDetailsOrNull()
+    public void Pagination_AcceptsLargestSupportedOffset()
     {
-        var country = Country.Create("Russia", "RU");
-        var topic = Topic.Create("Civil law");
-        var document = LegalDocument.Create(
-            "Civil Code",
-            country,
-            topic,
-            "Code",
-            content: "Full content",
-            adoptedAt: new DateOnly(1994, 11, 30));
-        var source = LawSource.Create("Portal", "https://pravo.gov.ru", "Official");
-        document.AddLawSource(source);
-        var repository = new FakeDocumentRepository();
-        var service = new DocumentService(repository);
-
-        Assert.Null(await service.GetDocumentByIdAsync(Guid.Empty));
-        Assert.Null(await service.GetDocumentByIdAsync(Guid.NewGuid()));
-
-        repository.Document = document;
-        var result = await service.GetDocumentByIdAsync(document.Id);
-
-        Assert.NotNull(result);
-        Assert.Equal("Full content", result!.Content);
-        Assert.Equal(new DateOnly(1994, 11, 30), result.AdoptedAt);
-        var sourceDto = Assert.Single(result.LawSources);
-        Assert.Equal("Portal", sourceDto.Name);
-        Assert.Equal("https://pravo.gov.ru", sourceDto.Url);
+        var pagination = new Pagination(int.MaxValue, 1);
+        Assert.Equal(int.MaxValue - 1, pagination.Offset);
     }
 
-    private sealed class FakeDocumentRepository : IDocumentRepository
+    [Fact]
+    public async Task EmptyId_DoesNotReadDatabase()
     {
-        public int Calls { get; private set; }
+        var reader = new FakeDocumentReader();
+        var service = new DocumentService(reader);
 
-        public IReadOnlyList<LegalDocument> Items { get; init; } = Array.Empty<LegalDocument>();
-
-        public int Total { get; init; }
-
-        public LegalDocument? Document { get; set; }
-
-        public string? LastCountryCode { get; private set; }
-
-        public Guid? LastTopicId { get; private set; }
-
-        public Task<(IReadOnlyList<LegalDocument> Items, int Total)> GetPagedAsync(
-            string? countryCode,
-            Guid? topicId,
-            int page,
-            int pageSize,
-            CancellationToken cancellationToken = default)
-        {
-            Calls++;
-            LastCountryCode = countryCode;
-            LastTopicId = topicId;
-            return Task.FromResult((Items, Total));
-        }
-
-        public Task<LegalDocument?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
-        {
-            return Task.FromResult(Document?.Id == id ? Document : null);
-        }
+        Assert.Null(await service.GetDocumentByIdAsync(Guid.Empty));
+        Assert.Equal(0, reader.Calls);
     }
 }

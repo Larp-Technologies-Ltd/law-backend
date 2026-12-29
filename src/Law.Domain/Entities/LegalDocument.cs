@@ -1,3 +1,4 @@
+using Law.Domain.Validation;
 using Law.Domain.ValueObjects;
 
 namespace Law.Domain.Entities;
@@ -81,9 +82,9 @@ public sealed class LegalDocument : BaseEntity
             throw new ArgumentNullException(nameof(topic));
 
         var cleanTitle = DocumentTitle.Create(title);
-        var cleanType = NormalizeRequired(type, TypeMaxLength, "Тип документа");
-        var cleanDescription = NormalizeOptional(description, DescriptionMaxLength, "Описание документа");
-        var cleanContent = NormalizeOptional(content, ContentMaxLength, "Содержимое документа");
+        var cleanType = DomainText.Required(type, TypeMaxLength, "Тип документа", nameof(type));
+        var cleanDescription = DomainText.Optional(description, DescriptionMaxLength, "Описание документа", nameof(description));
+        var cleanContent = DomainText.Optional(content, ContentMaxLength, "Содержимое документа", nameof(content));
 
         ValidateDates(effectiveFrom, effectiveTo);
 
@@ -126,17 +127,17 @@ public sealed class LegalDocument : BaseEntity
 
     public void ChangeType(string type)
     {
-        Type = NormalizeRequired(type, TypeMaxLength, "Тип документа");
+        Type = DomainText.Required(type, TypeMaxLength, "Тип документа", nameof(type));
     }
 
     public void ChangeDescription(string? description)
     {
-        Description = NormalizeOptional(description, DescriptionMaxLength, "Описание документа");
+        Description = DomainText.Optional(description, DescriptionMaxLength, "Описание документа", nameof(description));
     }
 
     public void ChangeContent(string? content)
     {
-        Content = NormalizeOptional(content, ContentMaxLength, "Содержимое документа");
+        Content = DomainText.Optional(content, ContentMaxLength, "Содержимое документа", nameof(content));
     }
 
     public void ChangeDates(DateOnly? adoptedAt, DateOnly? effectiveFrom, DateOnly? effectiveTo)
@@ -171,31 +172,5 @@ public sealed class LegalDocument : BaseEntity
     {
         if (effectiveFrom.HasValue && effectiveTo.HasValue && effectiveTo.Value < effectiveFrom.Value)
             throw new ArgumentException("Дата окончания действия не может быть раньше даты начала действия.", nameof(effectiveTo));
-    }
-
-    private static string NormalizeRequired(string? value, int maxLength, string fieldName)
-    {
-        var cleanValue = value?.Trim();
-
-        if (string.IsNullOrWhiteSpace(cleanValue))
-            throw new ArgumentException($"{fieldName} не может быть пустым.", nameof(value));
-
-        if (cleanValue.Length > maxLength)
-            throw new ArgumentException($"{fieldName} не должно превышать {maxLength} символов.", nameof(value));
-
-        return cleanValue;
-    }
-
-    private static string? NormalizeOptional(string? value, int maxLength, string fieldName)
-    {
-        var cleanValue = value?.Trim();
-
-        if (string.IsNullOrWhiteSpace(cleanValue))
-            return null;
-
-        if (cleanValue.Length > maxLength)
-            throw new ArgumentException($"{fieldName} не должно превышать {maxLength} символов.", nameof(value));
-
-        return cleanValue;
     }
 }

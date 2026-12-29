@@ -1,3 +1,4 @@
+using Law.Application.AIGateway;
 using Law.Application.Library;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -7,7 +8,8 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
-        services.AddScoped<IDocumentService, DocumentService>();
+        services.AddScoped<DocumentService>();
+        services.AddScoped<AIService>();
 
         return services;
     }

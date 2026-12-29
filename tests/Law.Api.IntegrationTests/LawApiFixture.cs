@@ -1,9 +1,10 @@
-using Law.Domain.Entities;
+using System.Collections.Concurrent;
+using System.Data.Common;
 using Law.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Testcontainers.PostgreSql;
 
@@ -22,6 +23,8 @@ public sealed class LawApiFixture : IAsyncLifetime
     public HttpClient Client { get; private set; } = null!;
 
     public IServiceProvider Services => _factory.Services;
+
+    public ConcurrentQueue<string> SqlStatements { get; } = new();
 
     public async Task InitializeAsync()
     {
@@ -45,7 +48,9 @@ public sealed class LawApiFixture : IAsyncLifetime
                 foreach (var descriptor in descriptorsToRemove)
                     services.Remove(descriptor);
 
-                services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
+                services.AddDbContext<AppDbContext>(options => options
+                    .UseNpgsql(connectionString)
+                    .AddInterceptors(new QueryRecorder(SqlStatements)));
             });
         });
 
@@ -80,6 +85,7 @@ public sealed class LawApiFixture : IAsyncLifetime
                 "GlossaryTerms"
             CASCADE;
             """);
+        SqlStatements.Clear();
     }
 
     public async Task SeedAsync(Func<AppDbContext, Task> seedAction)
@@ -88,5 +94,18 @@ public sealed class LawApiFixture : IAsyncLifetime
         var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         await seedAction(dbContext);
         await dbContext.SaveChangesAsync();
+    }
+
+    private sealed class QueryRecorder(ConcurrentQueue<string> statements) : DbCommandInterceptor
+    {
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            statements.Enqueue(command.CommandText);
+            return ValueTask.FromResult(result);
+        }
     }
 }

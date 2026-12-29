@@ -1,16 +1,13 @@
+using Law.Domain.Entities;
 using Law.Domain.ValueObjects;
 
 namespace Law.Application.AIGateway;
 
-public sealed record AIMessage(string Role, string Content);
-
-public sealed record AIRequest(
-    IReadOnlyList<AIMessage> Messages,
-    string? CountryCode = null,
-    Guid? TopicId = null,
-    string? Model = null);
-
+/// <summary>Answer generation only. Source selection belongs to the application use case.</summary>
 public interface IAIGateway
 {
-    Task<LegalAnswer?> AskAsync(AIRequest request, CancellationToken cancellationToken = default);
+    Task<LegalAnswer> GenerateAsync(
+        AIRequest request,
+        IReadOnlyList<LegalDocument> documents,
+        CancellationToken cancellationToken = default);
 }

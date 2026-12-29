@@ -5,46 +5,17 @@ namespace Law.Api.Controllers;
 
 [ApiController]
 [Route("api/documents")]
-public sealed class DocumentsController : ControllerBase
+public sealed class DocumentsController(DocumentService documents) : ControllerBase
 {
-    private readonly IDocumentService _documentService;
-
-    public DocumentsController(IDocumentService documentService)
-    {
-        _documentService = documentService ?? throw new ArgumentNullException(nameof(documentService));
-    }
-
     [HttpGet]
     public async Task<ActionResult<PagedResponse<DocumentListItemDto>>> GetDocuments(
         [FromQuery] string? country = null,
         [FromQuery] Guid? topic = null,
-        [FromQuery] int page = DocumentService.DefaultPage,
-        [FromQuery] int pageSize = DocumentService.DefaultPageSize,
+        [FromQuery] int page = Pagination.DefaultPage,
+        [FromQuery] int pageSize = Pagination.DefaultPageSize,
         CancellationToken cancellationToken = default)
     {
-        try
-        {
-            var response = await _documentService.GetDocumentsAsync(
-                country,
-                topic,
-                page,
-                pageSize,
-                cancellationToken);
-
-            return Ok(response);
-        }
-        catch (ArgumentException exception)
-        {
-            var key = exception.ParamName switch
-            {
-                "page" => "page",
-                "pageSize" => "pageSize",
-                _ => "country"
-            };
-
-            ModelState.AddModelError(key, exception.Message);
-            return ValidationProblem(ModelState);
-        }
+        return Ok(await documents.GetDocumentsAsync(country, topic, page, pageSize, cancellationToken));
     }
 
     [HttpGet("{id:guid}")]
@@ -52,8 +23,7 @@ public sealed class DocumentsController : ControllerBase
         Guid id,
         CancellationToken cancellationToken = default)
     {
-        var document = await _documentService.GetDocumentByIdAsync(id, cancellationToken);
-
+        var document = await documents.GetDocumentByIdAsync(id, cancellationToken);
         return document is null ? NotFound() : Ok(document);
     }
 }

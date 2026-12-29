@@ -3,8 +3,6 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Law.Application.Library;
 using Law.Domain.Entities;
-using Law.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 
 namespace Law.Api.IntegrationTests;
 
@@ -93,7 +91,7 @@ public sealed class DocumentsEndpointTests : IClassFixture<LawApiFixture>
     {
         await _fixture.ResetDatabaseAsync();
 
-        var country = Country.Create("Russia", "RU");
+        var country = Country.Create("Russia", "RU", "Россия", "🇷🇺", "Russian");
         var topic = Topic.Create("Civil law");
         var document = LegalDocument.Create(
             "Civil Code",
@@ -110,7 +108,9 @@ public sealed class DocumentsEndpointTests : IClassFixture<LawApiFixture>
             "https://pravo.gov.ru",
             "Official",
             new DateOnly(2024, 1, 1),
-            "State legal portal");
+            "State legal portal",
+            title: "Official law",
+            publisher: "State");
         document.AddLawSource(lawSource);
 
         await _fixture.SeedAsync(db =>
@@ -134,6 +134,9 @@ public sealed class DocumentsEndpointTests : IClassFixture<LawApiFixture>
         Assert.Equal("1995-01-01", root.GetProperty("effectiveFrom").GetString());
         Assert.Equal(JsonValueKind.Null, root.GetProperty("effectiveTo").ValueKind);
         Assert.Equal("RU", root.GetProperty("country").GetProperty("code").GetString());
+        Assert.Equal("Россия", root.GetProperty("country").GetProperty("nativeName").GetString());
+        Assert.Equal("🇷🇺", root.GetProperty("country").GetProperty("flag").GetString());
+        Assert.Equal("Russian", root.GetProperty("country").GetProperty("officialLanguage").GetString());
         Assert.Equal("Civil law", root.GetProperty("topic").GetProperty("name").GetString());
 
         var sources = root.GetProperty("lawSources");
@@ -142,8 +145,73 @@ public sealed class DocumentsEndpointTests : IClassFixture<LawApiFixture>
         Assert.Equal("https://pravo.gov.ru", sources[0].GetProperty("url").GetString());
         Assert.Equal("Official", sources[0].GetProperty("type").GetString());
         Assert.Equal("State legal portal", sources[0].GetProperty("description").GetString());
+        Assert.Equal("Official law", sources[0].GetProperty("title").GetString());
+        Assert.Equal("State", sources[0].GetProperty("publisher").GetString());
 
         var missing = await _fixture.Client.GetAsync($"/api/documents/{Guid.NewGuid()}");
         Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+    }
+
+    [Fact]
+    public async Task List_ProjectsSummaryInSql_AndPagesDoNotOverlap()
+    {
+        await _fixture.ResetDatabaseAsync();
+        var country = Country.Create("Russia", "RU");
+        var topic = Topic.Create("Law");
+        var documents = Enumerable.Range(1, 3)
+            .Select(index => LegalDocument.Create(
+                $"Document {index}", country, topic, "Code", content: new string('x', LegalDocument.ContentMaxLength)))
+            .ToArray();
+
+        await _fixture.SeedAsync(db =>
+        {
+            db.AddRange(documents);
+            return Task.CompletedTask;
+        });
+        _fixture.SqlStatements.Clear();
+
+        var first = await _fixture.Client.GetFromJsonAsync<PagedResponse<DocumentListItemDto>>(
+            "/api/documents?page=1&pageSize=2");
+        var second = await _fixture.Client.GetFromJsonAsync<PagedResponse<DocumentListItemDto>>(
+            "/api/documents?page=2&pageSize=2");
+
+        Assert.Equal(3, first!.Total);
+        Assert.Equal(3, second!.Total);
+        Assert.Equal(2, first.Items.Count);
+        Assert.Single(second.Items);
+        Assert.Equal(3, first.Items.Concat(second.Items).Select(item => item.Id).Distinct().Count());
+        var queries = _fixture.SqlStatements.ToArray();
+        Assert.NotEmpty(queries);
+        Assert.All(queries, sql => Assert.DoesNotContain("\"Content\"", sql));
+        Assert.Contains(queries, sql => sql.Contains("LIMIT") && sql.Contains("OFFSET"));
+    }
+
+    [Theory]
+    [InlineData("country=INVALID")]
+    [InlineData("page=0")]
+    [InlineData("pageSize=101")]
+    [InlineData("page=21474838&pageSize=100")]
+    public async Task InvalidFilter_ReturnsErrorResponse(string query)
+    {
+        var response = await _fixture.Client.GetAsync($"/api/documents?{query}");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("application/json", response.Content.Headers.ContentType!.MediaType);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal(400, json.RootElement.GetProperty("statusCode").GetInt32());
+        Assert.False(string.IsNullOrWhiteSpace(json.RootElement.GetProperty("message").GetString()));
+    }
+
+    [Fact]
+    public async Task InvalidFilter_WithUnsupportedAcceptHeader_StillReturnsValidationError()
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/documents?page=0");
+        request.Headers.Accept.ParseAdd("text/plain");
+        var response = await _fixture.Client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal(400, json.RootElement.GetProperty("statusCode").GetInt32());
+        Assert.False(string.IsNullOrWhiteSpace(json.RootElement.GetProperty("message").GetString()));
     }
 }

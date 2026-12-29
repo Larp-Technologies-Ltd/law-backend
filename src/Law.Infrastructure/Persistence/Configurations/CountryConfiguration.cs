@@ -13,6 +13,9 @@ public sealed class CountryConfiguration : IEntityTypeConfiguration<Country>
         builder.Property(country => country.Id).ValueGeneratedNever();
         builder.Property(country => country.CreatedAtUtc).IsRequired();
         builder.Property(country => country.Name).IsRequired().HasMaxLength(Country.NameMaxLength);
+        builder.Property(country => country.NativeName).HasMaxLength(Country.NameMaxLength);
+        builder.Property(country => country.Flag).HasMaxLength(Country.FlagMaxLength);
+        builder.Property(country => country.OfficialLanguage).HasMaxLength(Country.NameMaxLength);
         builder.Property(country => country.Code)
             .HasConversion(code => code.Value, value => CountryCode.Create(value))
             .IsRequired()

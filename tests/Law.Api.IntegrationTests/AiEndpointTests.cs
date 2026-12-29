@@ -147,4 +147,77 @@ public sealed class AiEndpointTests : IClassFixture<LawApiFixture>
         var blankContentResponse = await _fixture.Client.PostAsJsonAsync("/api/ai/ask", blankContent);
         Assert.Equal(HttpStatusCode.BadRequest, blankContentResponse.StatusCode);
     }
+
+    [Fact]
+    public async Task Ask_AppliesBothFilters_LimitsSources_AndTruncatesExcerpts()
+    {
+        await _fixture.ResetDatabaseAsync();
+        var country = Country.Create("Russia", "RU");
+        var otherCountry = Country.Create("Belarus", "BY");
+        var topic = Topic.Create("Civil law");
+        var otherTopic = Topic.Create("Criminal law");
+        var matches = Enumerable.Range(1, 7)
+            .Select(index => LegalDocument.Create(
+                $"Matching {index}", country, topic, "Code", content: new string('x', 4096)))
+            .ToArray();
+        await _fixture.SeedAsync(db =>
+        {
+            db.AddRange(matches);
+            for (var index = 0; index < matches.Length; index++)
+                db.Entry(matches[index]).Property(document => document.CreatedAtUtc).CurrentValue =
+                    DateTimeOffset.UnixEpoch.AddDays(index);
+            db.Add(LegalDocument.Create("Wrong country", otherCountry, topic, "Code"));
+            db.Add(LegalDocument.Create("Wrong topic", country, otherTopic, "Code"));
+            return Task.CompletedTask;
+        });
+
+        var request = new
+        {
+            messages = new[] { new { role = " USER ", content = "Question" } },
+            country = " ru ",
+            topic = topic.Id
+        };
+        var response = await _fixture.Client.PostAsJsonAsync("/api/ai/ask", request);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var sources = json.RootElement.GetProperty("sources").EnumerateArray().ToArray();
+
+        Assert.Equal("stub", json.RootElement.GetProperty("model").GetString());
+        Assert.Equal(5, sources.Length);
+        Assert.All(sources, source =>
+        {
+            Assert.Contains(matches, document => document.Id == source.GetProperty("documentId").GetGuid());
+            Assert.Equal(2048, source.GetProperty("excerpt").GetString()!.Length);
+        });
+        var expected = matches.OrderByDescending(document => document.CreatedAtUtc).ThenBy(document => document.Id)
+            .Take(5).Select(document => document.Id);
+        Assert.Equal(expected, sources.Select(source => source.GetProperty("documentId").GetGuid()));
+    }
+
+    [Fact]
+    public async Task Ask_UsesDescriptionOrTitle_WhenContentIsMissing()
+    {
+        await _fixture.ResetDatabaseAsync();
+        var country = Country.Create("Russia", "RU");
+        var topic = Topic.Create("Civil law");
+        var withDescription = LegalDocument.Create("First", country, topic, "Code", description: "Description");
+        var titleOnly = LegalDocument.Create("Second", country, topic, "Code");
+        await _fixture.SeedAsync(db =>
+        {
+            db.AddRange(withDescription, titleOnly);
+            return Task.CompletedTask;
+        });
+
+        var response = await _fixture.Client.PostAsJsonAsync("/api/ai/ask", new
+        {
+            messages = new[] { new { role = "user", content = "Question" } }
+        });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var excerpts = json.RootElement.GetProperty("sources").EnumerateArray()
+            .ToDictionary(source => source.GetProperty("documentId").GetGuid(), source => source.GetProperty("excerpt").GetString());
+
+        Assert.Equal("Description", excerpts[withDescription.Id]);
+        Assert.Equal("Second", excerpts[titleOnly.Id]);
+    }
 }

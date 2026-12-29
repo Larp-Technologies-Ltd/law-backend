@@ -6,7 +6,7 @@ public sealed record PagedResponse<T>(
     int Page,
     int PageSize);
 
-public sealed record CountryDto(Guid Id, string Code, string Name);
+public sealed record CountryDto(Guid Id, string Code, string Name, string? NativeName, string? Flag, string? OfficialLanguage);
 
 public sealed record TopicDto(Guid Id, string Name);
 
@@ -16,7 +16,9 @@ public sealed record LawSourceDto(
     string Url,
     string Type,
     DateOnly? PublishedAt,
-    string? Description);
+    string? Description,
+    string Title,
+    string? Publisher);
 
 public sealed record DocumentListItemDto(
     Guid Id,

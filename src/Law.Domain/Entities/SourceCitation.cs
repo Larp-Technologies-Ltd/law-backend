@@ -22,13 +22,7 @@ public sealed class SourceCitation : BaseEntity
 
     public static SourceCitation Create(string excerpt, LegalDocument legalDocument)
     {
-        var cleanExcerpt = excerpt?.Trim();
-
-        if (string.IsNullOrWhiteSpace(cleanExcerpt))
-            throw new ArgumentException("Цитата не может быть пустой.", nameof(excerpt));
-
-        if (cleanExcerpt.Length > ExcerptMaxLength)
-            throw new ArgumentException($"Цитата не должна превышать {ExcerptMaxLength} символов.", nameof(excerpt));
+        var cleanExcerpt = NormalizeExcerpt(excerpt);
 
         if (legalDocument is null)
             throw new ArgumentNullException(nameof(legalDocument));
@@ -38,6 +32,11 @@ public sealed class SourceCitation : BaseEntity
 
     public void ChangeExcerpt(string excerpt)
     {
+        Excerpt = NormalizeExcerpt(excerpt);
+    }
+
+    private static string NormalizeExcerpt(string? excerpt)
+    {
         var cleanExcerpt = excerpt?.Trim();
 
         if (string.IsNullOrWhiteSpace(cleanExcerpt))
@@ -46,7 +45,7 @@ public sealed class SourceCitation : BaseEntity
         if (cleanExcerpt.Length > ExcerptMaxLength)
             throw new ArgumentException($"Цитата не должна превышать {ExcerptMaxLength} символов.", nameof(excerpt));
 
-        Excerpt = cleanExcerpt;
+        return cleanExcerpt;
     }
 
     public void ChangeLegalDocument(LegalDocument legalDocument)

@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261229152108_InitialCreate";
+    public override string LastMigrationId => "20261229204526_ExtendCountryAndLawSource";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -40,8 +40,20 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset>("CreatedAtUtc")
                     .HasColumnType("timestamp with time zone");
 
+                b.Property<string>("Flag")
+                    .HasMaxLength(2048)
+                    .HasColumnType("character varying(2048)");
+
                 b.Property<string>("Name")
                     .IsRequired()
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)");
+
+                b.Property<string>("NativeName")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)");
+
+                b.Property<string>("OfficialLanguage")
                     .HasMaxLength(256)
                     .HasColumnType("character varying(256)");
 
@@ -98,6 +110,15 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<DateOnly?>("PublishedAt")
                     .HasColumnType("date");
+
+                b.Property<string>("Publisher")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)");
 
                 b.Property<string>("Type")
                     .IsRequired()

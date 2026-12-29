@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Law.Application.AIGateway;
 
 namespace Law.Api.Contracts;
 
@@ -6,9 +7,16 @@ public sealed record AiChatMessageDto(string Role, string Content);
 
 public sealed record AiAskRequest(
     string? Model,
-    IReadOnlyList<AiChatMessageDto>? Messages,
+    IReadOnlyList<AiChatMessageDto?>? Messages,
     string? Country = null,
-    Guid? Topic = null);
+    Guid? Topic = null)
+{
+    public AIRequest ToApplicationRequest(string? defaultModel = null) => AIRequest.Create(
+        Messages?.Select(message => message is null ? null : new AIMessage(message.Role, message.Content)).ToArray(),
+        Country,
+        Topic,
+        string.IsNullOrWhiteSpace(Model) ? defaultModel : Model);
+}
 
 public sealed record AiAskResponse(
     string Id,

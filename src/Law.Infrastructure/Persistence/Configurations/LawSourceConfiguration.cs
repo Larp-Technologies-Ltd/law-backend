@@ -13,6 +13,8 @@ public sealed class LawSourceConfiguration : IEntityTypeConfiguration<LawSource>
         builder.Property(source => source.Id).ValueGeneratedNever();
         builder.Property(source => source.CreatedAtUtc).IsRequired();
         builder.Property(source => source.Name).IsRequired().HasMaxLength(LawSource.NameMaxLength);
+        builder.Property(source => source.Title).IsRequired().HasMaxLength(LawSource.TitleMaxLength);
+        builder.Property(source => source.Publisher).HasMaxLength(LawSource.PublisherMaxLength);
         builder.Property(source => source.Url).IsRequired().HasMaxLength(LawSource.UrlMaxLength);
         builder.Property(source => source.Type).IsRequired().HasMaxLength(LawSource.TypeMaxLength);
         builder.Property(source => source.PublishedAt);

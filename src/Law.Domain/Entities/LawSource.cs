@@ -1,3 +1,5 @@
+using Law.Domain.Validation;
+
 namespace Law.Domain.Entities;
 
 public sealed class LawSource : BaseEntity
@@ -6,8 +8,14 @@ public sealed class LawSource : BaseEntity
     public const int UrlMaxLength = 2048;
     public const int TypeMaxLength = 64;
     public const int DescriptionMaxLength = 4096;
+    public const int TitleMaxLength = 256;
+    public const int PublisherMaxLength = 256;
 
     public string Name { get; private set; } = null!;
+
+    public string Title { get; private set; } = null!;
+
+    public string? Publisher { get; private set; }
 
     public string Url { get; private set; } = null!;
 
@@ -30,7 +38,9 @@ public sealed class LawSource : BaseEntity
         string url,
         string type,
         DateOnly? publishedAt,
-        string? description)
+        string? description,
+        string title,
+        string? publisher)
         : base(id, createdAtUtc)
     {
         Name = name;
@@ -38,6 +48,8 @@ public sealed class LawSource : BaseEntity
         Type = type;
         PublishedAt = publishedAt;
         Description = description;
+        Title = title;
+        Publisher = publisher;
     }
 
     public static LawSource Create(
@@ -45,12 +57,14 @@ public sealed class LawSource : BaseEntity
         string url,
         string type,
         DateOnly? publishedAt = null,
-        string? description = null)
+        string? description = null,
+        string? title = null,
+        string? publisher = null)
     {
-        var cleanName = NormalizeRequired(name, NameMaxLength, "Название источника");
+        var cleanName = DomainText.Required(name, NameMaxLength, "Название источника", nameof(name));
         var cleanUrl = NormalizeUrl(url);
-        var cleanType = NormalizeRequired(type, TypeMaxLength, "Тип источника");
-        var cleanDescription = NormalizeOptional(description, DescriptionMaxLength, "Описание источника");
+        var cleanType = DomainText.Required(type, TypeMaxLength, "Тип источника", nameof(type));
+        var cleanDescription = DomainText.Optional(description, DescriptionMaxLength, "Описание источника", nameof(description));
 
         return new LawSource(
             Guid.NewGuid(),
@@ -59,12 +73,20 @@ public sealed class LawSource : BaseEntity
             cleanUrl,
             cleanType,
             publishedAt,
-            cleanDescription);
+            cleanDescription,
+            title is null ? cleanName : DomainText.Required(title, TitleMaxLength, "Заголовок источника", nameof(title)),
+            DomainText.Optional(publisher, PublisherMaxLength, "Издатель", nameof(publisher)));
     }
+
+    public void ChangeTitle(string title) =>
+        Title = DomainText.Required(title, TitleMaxLength, "Заголовок источника", nameof(title));
+
+    public void ChangePublisher(string? publisher) =>
+        Publisher = DomainText.Optional(publisher, PublisherMaxLength, "Издатель", nameof(publisher));
 
     public void Rename(string name)
     {
-        Name = NormalizeRequired(name, NameMaxLength, "Название источника");
+        Name = DomainText.Required(name, NameMaxLength, "Название источника", nameof(name));
     }
 
     public void ChangeUrl(string url)
@@ -74,7 +96,7 @@ public sealed class LawSource : BaseEntity
 
     public void ChangeType(string type)
     {
-        Type = NormalizeRequired(type, TypeMaxLength, "Тип источника");
+        Type = DomainText.Required(type, TypeMaxLength, "Тип источника", nameof(type));
     }
 
     public void ChangePublishedAt(DateOnly? publishedAt)
@@ -84,20 +106,7 @@ public sealed class LawSource : BaseEntity
 
     public void ChangeDescription(string? description)
     {
-        Description = NormalizeOptional(description, DescriptionMaxLength, "Описание источника");
-    }
-
-    private static string NormalizeRequired(string? value, int maxLength, string fieldName)
-    {
-        var cleanValue = value?.Trim();
-
-        if (string.IsNullOrWhiteSpace(cleanValue))
-            throw new ArgumentException($"{fieldName} не может быть пустым.", nameof(value));
-
-        if (cleanValue.Length > maxLength)
-            throw new ArgumentException($"{fieldName} не должно превышать {maxLength} символов.", nameof(value));
-
-        return cleanValue;
+        Description = DomainText.Optional(description, DescriptionMaxLength, "Описание источника", nameof(description));
     }
 
     private static string NormalizeUrl(string? url)
@@ -115,18 +124,5 @@ public sealed class LawSource : BaseEntity
             throw new ArgumentException("Ссылка на источник должна быть абсолютным HTTP или HTTPS адресом.", nameof(url));
 
         return cleanUrl;
-    }
-
-    private static string? NormalizeOptional(string? value, int maxLength, string fieldName)
-    {
-        var cleanValue = value?.Trim();
-
-        if (string.IsNullOrWhiteSpace(cleanValue))
-            return null;
-
-        if (cleanValue.Length > maxLength)
-            throw new ArgumentException($"{fieldName} не должно превышать {maxLength} символов.", nameof(value));
-
-        return cleanValue;
     }
 }
