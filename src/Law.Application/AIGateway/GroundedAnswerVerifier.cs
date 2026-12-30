@@ -61,14 +61,13 @@ public static class GroundedAnswerVerifier
                         throw InvalidAnswer();
 
                     var quote = rawQuote.Trim();
-                    if (quote.Length is < 8 or > SourceCitation.ExcerptMaxLength ||
-                        !source.Excerpt.Contains(quote, StringComparison.Ordinal))
+                    if (quote.Length is < 8 or > SourceCitation.ExcerptMaxLength)
                         throw InvalidAnswer();
 
                     var key = (id, quote);
                     if (!citationsByQuote.TryGetValue(key, out var citation))
                     {
-                        citation = SourceCitation.Create(quote, source.Document);
+                        citation = source.TryCreateCitation(quote) ?? throw InvalidAnswer();
                         citationsByQuote.Add(key, citation);
                     }
                     evidence.Add(citation);

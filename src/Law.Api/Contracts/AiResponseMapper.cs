@@ -28,7 +28,12 @@ internal static class AiResponseMapper
                 citation.LegalDocument.AdoptedAt,
                 citation.LegalDocument.Description,
                 citation.LegalDocument.LawSources.Select(source => source.Url)
-                    .Distinct(StringComparer.Ordinal).OrderBy(url => url, StringComparer.Ordinal).ToArray())).ToArray(),
+                    .Distinct(StringComparer.Ordinal).OrderBy(url => url, StringComparer.Ordinal).ToArray())
+                {
+                    TextRange = citation.ExcerptStart is int start
+                        ? new AiTextRangeDto(start, citation.Excerpt.Length)
+                        : null
+                }).ToArray(),
             Disclaimer,
             DateOnly.FromDateTime(createdAt.UtcDateTime),
             MapUsage(result, request),

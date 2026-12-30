@@ -1,6 +1,5 @@
 using Law.Application.AIGateway;
 using Law.Application.Library;
-using Law.Domain.Entities;
 using Law.Domain.ValueObjects;
 
 namespace Law.Infrastructure.AI;
@@ -16,7 +15,8 @@ public sealed class StubAIGateway : IAIGateway
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var citations = sources.Select(source => SourceCitation.Create(source.Excerpt, source.Document)).ToArray();
+        var citations = sources.Select(source => source.TryCreateCitation(source.Excerpt)
+            ?? throw new InvalidDataException("AI вернул некорректный ответ с источниками.")).ToArray();
 
         var titles = string.Join("; ", sources.Select(source => source.Document.Title.Value));
         var answer = LegalAnswer.Create(

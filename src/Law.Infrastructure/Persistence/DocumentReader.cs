@@ -8,6 +8,9 @@ namespace Law.Infrastructure.Persistence;
 
 public sealed class DocumentReader(AppDbContext context) : IDocumentReader
 {
+    // Must match the stride in law_refresh_document_fragments.
+    private const int FragmentStride = 1600;
+
     public async Task<PagedResponse<DocumentListItemDto>> GetPagedAsync(
         DocumentFilter filter,
         Pagination pagination,
@@ -107,7 +110,7 @@ public sealed class DocumentReader(AppDbContext context) : IDocumentReader
                     ORDER BY matched_terms DESC, rank DESC, "Ordinal"
                 ) AS rn FROM matches
             )
-            SELECT "DocumentId", "Text" FROM ranked
+            SELECT "DocumentId", "Text", "Ordinal" FROM ranked
             WHERE rn = 1
             ORDER BY matched_terms DESC, rank DESC, "CreatedAtUtc" DESC, "DocumentId"
             LIMIT @limit
@@ -134,31 +137,65 @@ public sealed class DocumentReader(AppDbContext context) : IDocumentReader
             .Where(document => document.IsSelected && ids.Contains(document.Id))
             .ToDictionaryAsync(document => document.Id, cancellationToken);
 
-        // A document can be deselected, changed, or deleted between the two reads.
-        // Never pair an old excerpt with a different version of its document.
-        return matches.Where(match => documents.TryGetValue(match.DocumentId, out var document)
-                && document.Content?.Contains(match.Text, StringComparison.Ordinal) == true)
-            .Select(match => new RetrievedSource(documents[match.DocumentId], LimitExcerpt(match.Text)))
-            .ToArray();
+        var sources = new List<RetrievedSource>(matches.Length);
+        foreach (var match in matches)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!documents.TryGetValue(match.DocumentId, out var document) || document.Content is not { } content)
+                continue;
+
+            // Content can change between reads. Verify the entire fragment at its
+            // original position, not just that its text occurs elsewhere.
+            var start = GetFragmentStart(content.AsSpan(), match.Ordinal);
+            if (start < 0 || match.Text.Length > content.Length - start ||
+                !content.AsSpan(start, match.Text.Length).SequenceEqual(match.Text.AsSpan()))
+                continue;
+
+            var excerpt = LimitExcerpt(match.Text, out var leadingWhitespace);
+            sources.Add(new RetrievedSource(document, excerpt) { ExcerptStart = start + leadingWhitespace });
+        }
+        return sources.ToArray();
     }
 
-    private static string LimitExcerpt(string text)
+    private static int GetFragmentStart(ReadOnlySpan<char> content, int ordinal)
     {
-        var excerpt = text.Trim();
+        // PostgreSQL counts code points; .NET and the API range count UTF-16 code units.
+        var remaining = (long)ordinal * FragmentStride;
+        if (remaining < 0 || remaining > content.Length)
+            return -1;
+        if (remaining == 0)
+            return 0;
+
+        var start = 0;
+        foreach (var rune in content.EnumerateRunes())
+        {
+            start += rune.Utf16SequenceLength;
+            if (--remaining == 0)
+                return start;
+        }
+        return -1;
+    }
+
+    private static string LimitExcerpt(string text, out int leadingWhitespace)
+    {
+        var excerpt = text.AsSpan().TrimStart();
+        leadingWhitespace = text.Length - excerpt.Length;
+        excerpt = excerpt.TrimEnd();
         const int maxLength = 2048;
         if (excerpt.Length <= maxLength)
-            return excerpt;
+            return excerpt.Length == text.Length ? text : excerpt.ToString();
 
         var length = maxLength;
         if (char.IsHighSurrogate(excerpt[length - 1]) && char.IsLowSurrogate(excerpt[length]))
             length--;
-        return excerpt[..length];
+        return excerpt[..length].ToString();
     }
 
     private sealed class FragmentMatch
     {
         public Guid DocumentId { get; set; }
         public string Text { get; set; } = null!;
+        public int Ordinal { get; set; }
     }
 
     private IQueryable<LegalDocument> FilteredDocuments(DocumentFilter filter)

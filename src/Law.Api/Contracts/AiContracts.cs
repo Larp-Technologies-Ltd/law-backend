@@ -49,4 +49,10 @@ public sealed record AiSourceDto(
     string SourceType,
     DateOnly? Date,
     string? DocumentDescription,
-    IReadOnlyList<string> SourceUrls);
+    IReadOnlyList<string> SourceUrls)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public AiTextRangeDto? TextRange { get; init; }
+}
+
+public sealed record AiTextRangeDto(int Start, int Length);
