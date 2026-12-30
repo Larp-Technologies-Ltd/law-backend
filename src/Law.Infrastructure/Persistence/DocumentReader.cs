@@ -30,7 +30,11 @@ public sealed class DocumentReader(AppDbContext context) : IDocumentReader
                 document.EffectiveTo,
                 new CountryDto(document.Country.Id, document.Country.Code.Value, document.Country.Name,
                     document.Country.NativeName, document.Country.Flag, document.Country.OfficialLanguage),
-                new TopicDto(document.Topic.Id, document.Topic.Name)))
+                new TopicDto(document.Topic.Id, document.Topic.Name))
+            {
+                ActId = document.ActId ?? document.Id,
+                Version = document.Version
+            })
             .ToArrayAsync(cancellationToken);
 
         return new PagedResponse<DocumentListItemDto>(items, total, pagination.Page, pagination.PageSize);
@@ -59,7 +63,15 @@ public sealed class DocumentReader(AppDbContext context) : IDocumentReader
                     .Select(source => new LawSourceDto(
                         source.Id, source.Name, source.Url, source.Type, source.PublishedAt, source.Description,
                         source.Title, source.Publisher))
-                    .ToArray()))
+                    .ToArray())
+            {
+                ActId = document.ActId ?? document.Id,
+                Version = document.Version,
+                ContentSha256 = document.ContentSha256,
+                PublicationUrl = document.PublicationUrl,
+                PublishedAt = document.PublishedAt,
+                IsSelected = document.IsSelected
+            })
             .SingleOrDefaultAsync(cancellationToken);
     }
 
@@ -85,6 +97,7 @@ public sealed class DocumentReader(AppDbContext context) : IDocumentReader
                 JOIN "Countries" c ON c."Id" = d."CountryId"
                 CROSS JOIN query
                 WHERE f.__VECTOR__ @@ query.q
+                  AND d."IsSelected"
                   AND (@country IS NULL OR c."Code" = @country)
                   AND (@topic IS NULL OR d."TopicId" = @topic)
             ),
@@ -118,11 +131,11 @@ public sealed class DocumentReader(AppDbContext context) : IDocumentReader
         var ids = matches.Select(match => match.DocumentId).ToArray();
         var documents = await context.LegalDocuments.AsNoTracking()
             .Include(document => document.LawSources)
-            .Where(document => ids.Contains(document.Id))
+            .Where(document => document.IsSelected && ids.Contains(document.Id))
             .ToDictionaryAsync(document => document.Id, cancellationToken);
 
-        // A document can be changed or deleted between the two reads. Never pair
-        // an old excerpt with a different version of its document.
+        // A document can be deselected, changed, or deleted between the two reads.
+        // Never pair an old excerpt with a different version of its document.
         return matches.Where(match => documents.TryGetValue(match.DocumentId, out var document)
                 && document.Content?.Contains(match.Text, StringComparison.Ordinal) == true)
             .Select(match => new RetrievedSource(documents[match.DocumentId], LimitExcerpt(match.Text)))
@@ -150,7 +163,7 @@ public sealed class DocumentReader(AppDbContext context) : IDocumentReader
 
     private IQueryable<LegalDocument> FilteredDocuments(DocumentFilter filter)
     {
-        var query = context.LegalDocuments.AsNoTracking();
+        var query = context.LegalDocuments.AsNoTracking().Where(document => document.IsSelected);
 
         if (filter.Country is not null)
             query = query.Where(document => document.Country.Code == filter.Country);

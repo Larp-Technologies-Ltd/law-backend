@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230195156_ScopeGlossaryByCountryAndLanguage";
+    public override string LastMigrationId => "20261230213734_AddDocumentRevisions";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -150,12 +150,19 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid");
 
+                b.Property<Guid?>("ActId")
+                    .HasColumnType("uuid");
+
                 b.Property<DateOnly?>("AdoptedAt")
                     .HasColumnType("date");
 
                 b.Property<string>("Content")
                     .HasMaxLength(1048576)
                     .HasColumnType("character varying(1048576)");
+
+                b.Property<string>("ContentSha256")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
 
                 b.Property<Guid>("CountryId")
                     .HasColumnType("uuid");
@@ -173,6 +180,18 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateOnly?>("EffectiveTo")
                     .HasColumnType("date");
 
+                b.Property<bool>("IsSelected")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(true);
+
+                b.Property<string>("PublicationUrl")
+                    .HasMaxLength(2048)
+                    .HasColumnType("character varying(2048)");
+
+                b.Property<DateOnly?>("PublishedAt")
+                    .HasColumnType("date");
+
                 b.Property<string>("Title")
                     .IsRequired()
                     .HasMaxLength(512)
@@ -186,13 +205,30 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(64)
                     .HasColumnType("character varying(64)");
 
+                b.Property<int>("Version")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(1);
+
                 b.HasKey("Id");
+
+                b.HasIndex("ActId")
+                    .IsUnique()
+                    .HasFilter("\"IsSelected\" AND \"ActId\" IS NOT NULL");
 
                 b.HasIndex("CountryId");
 
                 b.HasIndex("TopicId");
 
-                b.ToTable("LegalDocuments");
+                b.HasIndex("ActId", "Version")
+                    .IsUnique();
+
+                b.ToTable("LegalDocuments", t =>
+                    {
+                        t.HasCheckConstraint("CK_LegalDocuments_LegacyRevision", "\"ActId\" IS NOT NULL OR (\n    \"Version\" = 1 AND \"IsSelected\"\n    AND \"ContentSha256\" IS NULL AND \"PublicationUrl\" IS NULL AND \"PublishedAt\" IS NULL\n)");
+
+                        t.HasCheckConstraint("CK_LegalDocuments_VersionedRevision", "\"ActId\" IS NULL OR (\n    \"ActId\" <> '00000000-0000-0000-0000-000000000000'::uuid\n    AND \"Version\" > 0\n    AND \"Content\" IS NOT NULL AND octet_length(\"Content\") > 0\n    AND \"ContentSha256\" IS NOT NULL\n    AND \"ContentSha256\" COLLATE \"C\" = encode(sha256(convert_to(\"Content\", 'UTF8')), 'hex')\n    AND \"PublicationUrl\" IS NOT NULL\n    AND \"PublicationUrl\" ~* '^https?://[^/?#[:space:]]+([/?#][^[:space:]]*)?$'\n)");
+                    });
             });
 
         modelBuilder.Entity("Law.Domain.Entities.SourceCitation", b =>

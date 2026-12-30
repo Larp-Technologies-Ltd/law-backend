@@ -10,7 +10,8 @@ public sealed class CatalogReader(AppDbContext context) : ICatalogReader
     {
         return await context.Countries
             .AsNoTracking()
-            .Where(country => context.LegalDocuments.Any(document => document.CountryId == country.Id))
+            .Where(country => context.LegalDocuments.Any(document =>
+                document.IsSelected && document.CountryId == country.Id))
             .OrderBy(country => country.Code)
             .Select(country => new CountryDto(country.Id, country.Code.Value, country.Name,
                 country.NativeName, country.Flag, country.OfficialLanguage))
@@ -21,7 +22,7 @@ public sealed class CatalogReader(AppDbContext context) : ICatalogReader
         CountryCode? country,
         CancellationToken cancellationToken = default)
     {
-        var documents = context.LegalDocuments.AsNoTracking();
+        var documents = context.LegalDocuments.AsNoTracking().Where(document => document.IsSelected);
         if (country is not null)
             documents = documents.Where(document => document.Country.Code == country);
 

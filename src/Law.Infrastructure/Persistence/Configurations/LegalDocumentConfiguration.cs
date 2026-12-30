@@ -23,6 +23,36 @@ public sealed class LegalDocumentConfiguration : IEntityTypeConfiguration<LegalD
         builder.Property(document => document.AdoptedAt);
         builder.Property(document => document.EffectiveFrom);
         builder.Property(document => document.EffectiveTo);
+        builder.Property(document => document.ActId);
+        builder.Property(document => document.Version).HasDefaultValue(1).HasSentinel(1);
+        builder.Property(document => document.ContentSha256).HasMaxLength(LegalDocument.ContentSha256Length);
+        builder.Property(document => document.PublicationUrl).HasMaxLength(LawSource.UrlMaxLength);
+        builder.Property(document => document.PublishedAt);
+        // false is an explicit deselection, not a request for the database default.
+        builder.Property(document => document.IsSelected).HasDefaultValue(true).HasSentinel(true);
+
+        builder.ToTable(table =>
+        {
+            table.HasCheckConstraint("CK_LegalDocuments_LegacyRevision",
+                """
+                "ActId" IS NOT NULL OR (
+                    "Version" = 1 AND "IsSelected"
+                    AND "ContentSha256" IS NULL AND "PublicationUrl" IS NULL AND "PublishedAt" IS NULL
+                )
+                """);
+            table.HasCheckConstraint("CK_LegalDocuments_VersionedRevision",
+                """
+                "ActId" IS NULL OR (
+                    "ActId" <> '00000000-0000-0000-0000-000000000000'::uuid
+                    AND "Version" > 0
+                    AND "Content" IS NOT NULL AND octet_length("Content") > 0
+                    AND "ContentSha256" IS NOT NULL
+                    AND "ContentSha256" COLLATE "C" = encode(sha256(convert_to("Content", 'UTF8')), 'hex')
+                    AND "PublicationUrl" IS NOT NULL
+                    AND "PublicationUrl" ~* '^https?://[^/?#[:space:]]+([/?#][^[:space:]]*)?$'
+                )
+                """);
+        });
 
         builder.HasOne(document => document.Country)
             .WithMany()
@@ -51,5 +81,9 @@ public sealed class LegalDocumentConfiguration : IEntityTypeConfiguration<LegalD
 
         builder.HasIndex(document => document.CountryId);
         builder.HasIndex(document => document.TopicId);
+        builder.HasIndex(document => new { document.ActId, document.Version }).IsUnique();
+        builder.HasIndex(document => document.ActId)
+            .IsUnique()
+            .HasFilter("\"IsSelected\" AND \"ActId\" IS NOT NULL");
     }
 }

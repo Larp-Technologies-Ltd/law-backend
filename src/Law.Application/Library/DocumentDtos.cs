@@ -29,7 +29,12 @@ public sealed record DocumentListItemDto(
     DateOnly? EffectiveFrom,
     DateOnly? EffectiveTo,
     CountryDto Country,
-    TopicDto Topic);
+    TopicDto Topic)
+{
+    public Guid ActId { get; init; } = Id;
+
+    public int Version { get; init; } = 1;
+}
 
 public sealed record DocumentDetailsDto(
     Guid Id,
@@ -42,4 +47,17 @@ public sealed record DocumentDetailsDto(
     DateOnly? EffectiveTo,
     CountryDto Country,
     TopicDto Topic,
-    IReadOnlyList<LawSourceDto> LawSources);
+    IReadOnlyList<LawSourceDto> LawSources)
+{
+    public Guid ActId { get; init; } = Id;
+
+    public int Version { get; init; } = 1;
+
+    public string? ContentSha256 { get; init; }
+
+    public string? PublicationUrl { get; init; }
+
+    public DateOnly? PublishedAt { get; init; }
+
+    public bool IsSelected { get; init; } = true;
+}

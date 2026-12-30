@@ -7,7 +7,21 @@ public sealed class LegalDocument : BaseEntity
 {
     public const int DescriptionMaxLength = 4096;
     public const int ContentMaxLength = 1_048_576;
+    public const int ContentSha256Length = 64;
     public const int TypeMaxLength = 64;
+
+    public Guid? ActId { get; private set; }
+
+    public int Version { get; private set; } = 1;
+
+    public string? ContentSha256 { get; private set; }
+
+    public string? PublicationUrl { get; private set; }
+
+    public DateOnly? PublishedAt { get; private set; }
+
+    // The catalogue's choice of revision does not establish legal force.
+    public bool IsSelected { get; private set; } = true;
 
     public DocumentTitle Title { get; private set; } = null!;
 
@@ -137,6 +151,9 @@ public sealed class LegalDocument : BaseEntity
 
     public void ChangeContent(string? content)
     {
+        if (ActId.HasValue)
+            throw new InvalidOperationException("Текст сохранённой редакции нельзя изменить: импортируйте новую редакцию.");
+
         Content = DomainText.Optional(content, ContentMaxLength, "Содержимое документа", nameof(content));
     }
 
