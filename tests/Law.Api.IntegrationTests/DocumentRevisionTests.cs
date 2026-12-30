@@ -23,6 +23,7 @@ public sealed class DocumentRevisionCollection;
 public sealed class DocumentRevisionTests(LawApiFixture fixture) : IClassFixture<LawApiFixture>
 {
     private const string PreviousMigration = "20261230195156_ScopeGlossaryByCountryAndLanguage";
+    private const string RevisionMigration = "20261230213734_AddDocumentRevisions";
 
     [Fact]
     public async Task Migration_PreservesLegacyDocumentAndAppliesDefaultsToOldShapeInserts()
@@ -104,7 +105,6 @@ public sealed class DocumentRevisionTests(LawApiFixture fixture) : IClassFixture
         using var scope = fixture.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var migrator = db.GetService<IMigrator>();
-        var migrations = (await db.Database.GetAppliedMigrationsAsync()).ToArray();
         var document = LegalDocument.Create("Versioned document", Country.Create("Germany", "DE"),
             Topic.Create("Civil law"), "law", content: "Versioned text");
         var actId = Guid.NewGuid();
@@ -118,7 +118,7 @@ public sealed class DocumentRevisionTests(LawApiFixture fixture) : IClassFixture
 
             await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(PreviousMigration));
 
-            Assert.Equal(migrations, (await db.Database.GetAppliedMigrationsAsync()).ToArray());
+            Assert.Equal(RevisionMigration, (await db.Database.GetAppliedMigrationsAsync()).Last());
             var detail = await fixture.Client.GetFromJsonAsync<JsonElement>($"/api/documents/{document.Id}");
             AssertRevision(detail, document, actId, 1, url, publishedAt, isSelected: true);
         }

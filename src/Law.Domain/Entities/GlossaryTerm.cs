@@ -6,10 +6,15 @@ public sealed class GlossaryTerm : BaseEntity
 {
     public const int TermMaxLength = 256;
     public const int DefinitionMaxLength = 8192;
+    public const int SourceUrlMaxLength = 2048;
+    public const int SourceReferenceMaxLength = 256;
 
     public string Term { get; private set; } = null!;
 
     public string Definition { get; private set; } = null!;
+
+    public string? SourceUrl { get; private set; }
+    public string? SourceReference { get; private set; }
 
     // Только для записей до миграции страна и язык могут отсутствовать.
     public Guid? CountryId { get; private set; }
@@ -41,12 +46,28 @@ public sealed class GlossaryTerm : BaseEntity
 
     public void RenameTerm(string term)
     {
-        Term = NormalizeTerm(term);
+        var cleanTerm = NormalizeTerm(term);
+        if (Term == cleanTerm)
+            return;
+
+        Term = cleanTerm;
+        ClearSource();
     }
 
     public void ChangeDefinition(string definition)
     {
-        Definition = NormalizeDefinition(definition);
+        var cleanDefinition = NormalizeDefinition(definition);
+        if (Definition == cleanDefinition)
+            return;
+
+        Definition = cleanDefinition;
+        ClearSource();
+    }
+
+    private void ClearSource()
+    {
+        SourceUrl = null;
+        SourceReference = null;
     }
 
     private static string NormalizeTerm(string? term)

@@ -8,7 +8,11 @@ namespace Law.Infrastructure.Persistence;
 public sealed class GlossaryReader(AppDbContext context) : IGlossaryReader
 {
     private static readonly Expression<Func<GlossaryTerm, GlossaryTermDto>> ToDto =
-        term => new GlossaryTermDto(term.Id, term.Term, term.Definition, term.Country!.Code.Value, term.Language!);
+        term => new GlossaryTermDto(term.Id, term.Term, term.Definition, term.Country!.Code.Value, term.Language!)
+        {
+            SourceUrl = term.SourceUrl,
+            SourceReference = term.SourceReference
+        };
 
     public async Task<IReadOnlyList<GlossaryScopeDto>> GetScopesAsync(CancellationToken cancellationToken = default)
     {

@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230213734_AddDocumentRevisions";
+    public override string LastMigrationId => "20261230215025_AddGlossaryProvenance";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -85,6 +85,14 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(2)
                     .HasColumnType("character varying(2)");
 
+                b.Property<string>("SourceReference")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)");
+
+                b.Property<string>("SourceUrl")
+                    .HasMaxLength(2048)
+                    .HasColumnType("character varying(2048)");
+
                 b.Property<string>("Term")
                     .IsRequired()
                     .HasMaxLength(256)
@@ -98,6 +106,8 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("GlossaryTerms", t =>
                     {
                         t.HasCheckConstraint("CK_GlossaryTerms_Scope", "(\"CountryId\" IS NULL AND \"Language\" IS NULL) OR\n(\"CountryId\" IS NOT NULL AND \"Language\" IS NOT NULL AND \"Language\" ~ '^[a-z]{2}$')");
+
+                        t.HasCheckConstraint("CK_GlossaryTerms_Source", "(\"SourceUrl\" IS NULL AND \"SourceReference\" IS NULL) OR (\n    \"SourceUrl\" IS NOT NULL AND \"SourceReference\" IS NOT NULL\n    AND \"CountryId\" IS NOT NULL AND \"Language\" IS NOT NULL\n    AND \"SourceUrl\" ~* '^https?://[^/?#[:space:]]+([/?#][^[:space:]]*)?$'\n    AND \"SourceReference\" ~ '[^[:space:]]'\n)");
                     });
             });
 

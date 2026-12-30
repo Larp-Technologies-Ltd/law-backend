@@ -167,6 +167,8 @@ def validate_publication_url(url):
     if (parts.scheme not in {"http", "https"} or not parts.hostname
             or re.search(r"[\s\\\x00-\x1f\x7f]", url)):
         raise ValueError("url must be an absolute HTTP(S) URL")
+    if parts.username is not None or parts.password is not None:
+        raise ValueError("url must not contain credentials")
     try:
         _ = parts.port
     except ValueError as exc:
@@ -291,10 +293,10 @@ def load_manifest(path):
     return records
 
 
-def apply(records, ssh_host=None):
-    # Only hex digits enter the SQL template; no document text becomes SQL or psql commands.
+def apply(records, ssh_host=None, *, template="insert.sql"):
+    # Only hex digits enter the SQL template; no payload text becomes SQL or psql commands.
     payload = json.dumps(records, ensure_ascii=False).encode().hex()
-    sql = (HERE / "insert.sql").read_text(encoding="utf-8").replace("__HEX__", payload)
+    sql = (HERE / template).read_text(encoding="utf-8").replace("__HEX__", payload)
     if ssh_host:
         if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._-]*", ssh_host):
             raise ValueError("Invalid SSH host alias")
