@@ -3,7 +3,7 @@
 ASP.NET Core API, EF Core и PostgreSQL. Библиотека юридических документов и
 AI-сценарий с обязательными ссылками на документы.
 
-[План MVP](PLAN.md) · [Работа с субагентами OpenCode](AGENTS.md)
+[Обзор проекта и результаты](PROJECT.md) · [План MVP](PLAN.md) · [Работа с субагентами OpenCode](AGENTS.md)
 
 ## Запуск
 
