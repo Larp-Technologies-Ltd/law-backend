@@ -5,6 +5,9 @@ namespace Law.Application.Library;
 
 public sealed class GlossaryService(IGlossaryReader glossary)
 {
+    public Task<IReadOnlyList<GlossaryScopeDto>> GetScopesAsync(CancellationToken cancellationToken = default) =>
+        glossary.GetScopesAsync(cancellationToken);
+
     public Task<PagedResponse<GlossaryTermDto>> GetTermsAsync(
         string? country,
         string? language,

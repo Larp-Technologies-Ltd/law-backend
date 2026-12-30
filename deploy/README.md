@@ -42,9 +42,10 @@ The server exposes the deployment directory to Dockge as a stack via a
 symlink: `/opt/stacks/law-backend -> ~/law-backend` (the Dockge container
 also mounts `/home/samedy`, so the link resolves inside it). Dockge can then
 show status, restart, stop and tail logs for the stack. Its deploy button
-recreates containers from the `LAW_IMAGE_TAG` pinned in `.env` — a recovery
-aid, not a release mechanism; releases still happen only through CI, which
-exports its own `LAW_IMAGE_TAG` and takes precedence over the file.
+recreates containers from the `LAW_IMAGE_TAG` pinned in `.env`. CI exports
+its own tag for the release and does not update `.env`. After a successful
+release, update the pinned tag to the deployed SHA before using any Dockge
+action that recreates containers. A stale pin can bring back an older API.
 
 ## CI/CD
 

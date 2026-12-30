@@ -7,6 +7,13 @@ namespace Law.Api.Controllers;
 [Route("api/glossary")]
 public sealed class GlossaryController(GlossaryService glossary) : ControllerBase
 {
+    [HttpGet("scopes")]
+    public async Task<ActionResult<IReadOnlyList<GlossaryScopeDto>>> GetScopes(
+        CancellationToken cancellationToken = default)
+    {
+        return Ok(await glossary.GetScopesAsync(cancellationToken));
+    }
+
     [HttpGet]
     public async Task<ActionResult<PagedResponse<GlossaryTermDto>>> GetTerms(
         [FromQuery] string? country,

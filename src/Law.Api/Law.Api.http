@@ -5,6 +5,11 @@ Accept: application/json
 
 ###
 
+GET {{Law.Api_HostAddress}}/api/glossary/scopes
+Accept: application/json
+
+###
+
 GET {{Law.Api_HostAddress}}/api/glossary?country=UA&language=uk&q=право&page=1&pageSize=20
 Accept: application/json
 

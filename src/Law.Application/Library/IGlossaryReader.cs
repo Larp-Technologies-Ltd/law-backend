@@ -2,6 +2,8 @@ namespace Law.Application.Library;
 
 public interface IGlossaryReader
 {
+    Task<IReadOnlyList<GlossaryScopeDto>> GetScopesAsync(CancellationToken cancellationToken = default);
+
     Task<PagedResponse<GlossaryTermDto>> GetPagedAsync(
         GlossaryFilter filter, string? search, Pagination pagination, CancellationToken cancellationToken = default);
 

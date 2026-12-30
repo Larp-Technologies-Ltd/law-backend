@@ -10,6 +10,19 @@ public sealed class GlossaryReader(AppDbContext context) : IGlossaryReader
     private static readonly Expression<Func<GlossaryTerm, GlossaryTermDto>> ToDto =
         term => new GlossaryTermDto(term.Id, term.Term, term.Definition, term.Country!.Code.Value, term.Language!);
 
+    public async Task<IReadOnlyList<GlossaryScopeDto>> GetScopesAsync(CancellationToken cancellationToken = default)
+    {
+        // Keep the EF-mapped country code for DISTINCT and ORDER BY; unwrap it in the final projection.
+        return await context.GlossaryTerms.AsNoTracking()
+            .Where(term => term.CountryId != null && term.Language != null)
+            .Select(term => new { term.Country!.Code, Language = term.Language! })
+            .Distinct()
+            .OrderBy(scope => scope.Code)
+            .ThenBy(scope => scope.Language)
+            .Select(scope => new GlossaryScopeDto(scope.Code.Value, scope.Language))
+            .ToArrayAsync(cancellationToken);
+    }
+
     public async Task<PagedResponse<GlossaryTermDto>> GetPagedAsync(
         GlossaryFilter filter, string? search, Pagination pagination, CancellationToken cancellationToken = default)
     {
