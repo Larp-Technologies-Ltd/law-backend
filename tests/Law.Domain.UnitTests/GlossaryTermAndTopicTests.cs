@@ -7,7 +7,12 @@ public class GlossaryTermAndTopicTests
     [Fact]
     public void GlossaryTerm_NormalizesAndValidates()
     {
-        var term = GlossaryTerm.Create("  Term  ", "  Definition  ");
+        var country = Country.Create("Ukraine", "UA");
+        var term = GlossaryTerm.Create("  Term  ", "  Definition  ", country, " Uk ");
+
+        Assert.Equal(country.Id, term.CountryId);
+        Assert.Same(country, term.Country);
+        Assert.Equal("uk", term.Language);
 
         Assert.Equal("Term", term.Term);
         Assert.Equal("Definition", term.Definition);
@@ -17,8 +22,10 @@ public class GlossaryTermAndTopicTests
         Assert.Equal("New term", term.Term);
         Assert.Equal("New definition", term.Definition);
 
-        Assert.Throws<ArgumentException>(() => GlossaryTerm.Create(" ", "Definition"));
-        Assert.Throws<ArgumentException>(() => GlossaryTerm.Create("Term", " "));
+        Assert.Throws<ArgumentException>(() => GlossaryTerm.Create(" ", "Definition", country, "uk"));
+        Assert.Throws<ArgumentException>(() => GlossaryTerm.Create("Term", " ", country, "uk"));
+        Assert.Throws<ArgumentException>(() => GlossaryTerm.Create("Term", "Definition", country, "ук"));
+        Assert.Throws<ArgumentNullException>(() => GlossaryTerm.Create("Term", "Definition", null!, "uk"));
         Assert.Throws<ArgumentException>(() => term.RenameTerm(" "));
         Assert.Throws<ArgumentException>(() => term.ChangeDefinition(" "));
     }

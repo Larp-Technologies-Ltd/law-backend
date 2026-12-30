@@ -1,13 +1,62 @@
+using System.Net.Http.Json;
+using Law.Application.Library;
 using Law.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 
 namespace Law.Api.IntegrationTests;
 
 public sealed class MigrationTests(LawApiFixture fixture) : IClassFixture<LawApiFixture>
 {
+    [Fact]
+    public async Task GlossaryMigration_PreservesLegacyRowsAndProtectsScopedData()
+    {
+        await fixture.ResetDatabaseAsync();
+        using var scope = fixture.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var migrator = db.GetService<IMigrator>();
+        const string previous = "20261229220000_AddSlavicSearchVector";
+        await migrator.MigrateAsync(previous);
+        var id = Guid.NewGuid();
+        await db.Database.ExecuteSqlAsync($"""
+            INSERT INTO "GlossaryTerms" ("Id", "Term", "Definition", "CreatedAtUtc")
+            VALUES ({id}, 'Act', 'Original', {DateTimeOffset.UtcNow})
+            """);
+        await migrator.MigrateAsync();
+
+        var term = await db.GlossaryTerms.AsNoTracking().SingleAsync(t => t.Id == id);
+        Assert.Null(term.CountryId);
+        Assert.Null(term.Language);
+        Assert.Equal("Original", term.Definition);
+        var page = await fixture.Client.GetFromJsonAsync<PagedResponse<GlossaryTermDto>>(
+            "/api/glossary?country=UA&language=uk");
+        Assert.NotNull(page);
+        Assert.Equal(0, page.Total);
+        Assert.Empty(page.Items);
+        using var response = await fixture.Client.GetAsync($"/api/glossary/{id}?country=UA&language=uk");
+        Assert.Equal(System.Net.HttpStatusCode.NotFound, response.StatusCode);
+
+        var countryId = Guid.NewGuid();
+        await db.Database.ExecuteSqlAsync($"""
+            INSERT INTO "Countries" ("Id", "Name", "Code", "CreatedAtUtc")
+            VALUES ({countryId}, 'Ukraine', 'UA', {DateTimeOffset.UtcNow});
+            UPDATE "GlossaryTerms" SET "CountryId" = {countryId}, "Language" = 'uk' WHERE "Id" = {id};
+            """);
+        var duplicate = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlAsync($"""
+            INSERT INTO "GlossaryTerms" ("Id", "Term", "Definition", "CountryId", "Language", "CreatedAtUtc")
+            VALUES ({Guid.NewGuid()}, 'Act', 'Duplicate', {countryId}, 'uk', {DateTimeOffset.UtcNow})
+            """));
+        Assert.Equal(PostgresErrorCodes.UniqueViolation, duplicate.SqlState);
+
+        var rollback = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(previous));
+        Assert.Contains("Rollback would lose glossary", rollback.MessageText);
+        Assert.True(await db.GlossaryTerms.AnyAsync(t => t.Id == id && t.CountryId == countryId && t.Language == "uk"));
+        await fixture.ResetDatabaseAsync();
+    }
+
     [Fact]
     public async Task ExistingSource_IsBackfilledFromName()
     {

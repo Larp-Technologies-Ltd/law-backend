@@ -1,3 +1,5 @@
+using Law.Domain.ValueObjects;
+
 namespace Law.Domain.Entities;
 
 public sealed class GlossaryTerm : BaseEntity
@@ -9,6 +11,11 @@ public sealed class GlossaryTerm : BaseEntity
 
     public string Definition { get; private set; } = null!;
 
+    // Только для записей до миграции страна и язык могут отсутствовать.
+    public Guid? CountryId { get; private set; }
+    public Country? Country { get; private set; }
+    public string? Language { get; private set; }
+
     private GlossaryTerm() { }
 
     private GlossaryTerm(Guid id, DateTimeOffset createdAtUtc, string term, string definition)
@@ -18,12 +25,18 @@ public sealed class GlossaryTerm : BaseEntity
         Definition = definition;
     }
 
-    public static GlossaryTerm Create(string term, string definition)
+    public static GlossaryTerm Create(string term, string definition, Country country, string language)
     {
+        ArgumentNullException.ThrowIfNull(country);
         var cleanTerm = NormalizeTerm(term);
         var cleanDefinition = NormalizeDefinition(definition);
 
-        return new GlossaryTerm(Guid.NewGuid(), DateTimeOffset.UtcNow, cleanTerm, cleanDefinition);
+        return new GlossaryTerm(Guid.NewGuid(), DateTimeOffset.UtcNow, cleanTerm, cleanDefinition)
+        {
+            Country = country,
+            CountryId = country.Id,
+            Language = LanguageCode.Normalize(language)
+        };
     }
 
     public void RenameTerm(string term)

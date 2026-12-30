@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261229212002_AddSearchFragments";
+    public override string LastMigrationId => "20261230195156_ScopeGlossaryByCountryAndLanguage";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -70,6 +70,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid");
 
+                b.Property<Guid?>("CountryId")
+                    .HasColumnType("uuid");
+
                 b.Property<DateTimeOffset>("CreatedAtUtc")
                     .HasColumnType("timestamp with time zone");
 
@@ -78,6 +81,10 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(8192)
                     .HasColumnType("character varying(8192)");
 
+                b.Property<string>("Language")
+                    .HasMaxLength(2)
+                    .HasColumnType("character varying(2)");
+
                 b.Property<string>("Term")
                     .IsRequired()
                     .HasMaxLength(256)
@@ -85,10 +92,13 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
-                b.HasIndex("Term")
+                b.HasIndex("CountryId", "Language", "Term")
                     .IsUnique();
 
-                b.ToTable("GlossaryTerms");
+                b.ToTable("GlossaryTerms", t =>
+                    {
+                        t.HasCheckConstraint("CK_GlossaryTerms_Scope", "(\"CountryId\" IS NULL AND \"Language\" IS NULL) OR\n(\"CountryId\" IS NOT NULL AND \"Language\" IS NOT NULL AND \"Language\" ~ '^[a-z]{2}$')");
+                    });
             });
 
         modelBuilder.Entity("Law.Domain.Entities.LawSource", b =>
@@ -246,6 +256,16 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("LegalDocumentsId");
 
                 b.ToTable("LegalDocumentLawSources");
+            });
+
+        modelBuilder.Entity("Law.Domain.Entities.GlossaryTerm", b =>
+            {
+                b.HasOne("Law.Domain.Entities.Country", "Country")
+                    .WithMany()
+                    .HasForeignKey("CountryId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.Navigation("Country");
             });
 
         modelBuilder.Entity("Law.Domain.Entities.LegalDocument", b =>

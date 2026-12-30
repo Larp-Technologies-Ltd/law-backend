@@ -4,3 +4,12 @@ GET {{Law.Api_HostAddress}}/health
 Accept: application/json
 
 ###
+
+GET {{Law.Api_HostAddress}}/api/glossary?country=UA&language=uk&q=право&page=1&pageSize=20
+Accept: application/json
+
+###
+
+# Замените GUID на идентификатор из ответа списка глоссария.
+GET {{Law.Api_HostAddress}}/api/glossary/0194f3a5-7c8e-7d9b-a1c2-d3e4f5a6b7c8?country=UA&language=uk
+Accept: application/json

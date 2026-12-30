@@ -13,6 +13,14 @@ public sealed class GlossaryTermConfiguration : IEntityTypeConfiguration<Glossar
         builder.Property(term => term.CreatedAtUtc).IsRequired();
         builder.Property(term => term.Term).IsRequired().HasMaxLength(GlossaryTerm.TermMaxLength);
         builder.Property(term => term.Definition).IsRequired().HasMaxLength(GlossaryTerm.DefinitionMaxLength);
-        builder.HasIndex(term => term.Term).IsUnique();
+        builder.Property(term => term.Language).HasMaxLength(2);
+        builder.HasOne(term => term.Country).WithMany().HasForeignKey(term => term.CountryId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(term => new { term.CountryId, term.Language, term.Term }).IsUnique();
+        builder.ToTable(table => table.HasCheckConstraint("CK_GlossaryTerms_Scope",
+            """
+            ("CountryId" IS NULL AND "Language" IS NULL) OR
+            ("CountryId" IS NOT NULL AND "Language" IS NOT NULL AND "Language" ~ '^[a-z]{2}$')
+            """));
     }
 }
