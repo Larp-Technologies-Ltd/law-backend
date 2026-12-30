@@ -154,13 +154,34 @@ public sealed class DocumentRevisionTests(LawApiFixture fixture) : IClassFixture
         await SeedDocumentsAsync(archived, selected, archivedOnly);
         using var scope = fixture.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        await SetRevisionAsync(db, archived.Id, actId, 1, archivedUrl, archivedDate, isSelected: false);
-        await SetRevisionAsync(db, selected.Id, actId, 2, selectedUrl, publishedAt: null, isSelected: true);
+        await SetRevisionAsync(db, archived.Id, actId, 1, archivedUrl, archivedDate, isSelected: true);
+        await SetRevisionAsync(db, selected.Id, actId, 2, selectedUrl, publishedAt: null, isSelected: false);
         await SetRevisionAsync(db, archivedOnly.Id, Guid.NewGuid(), 1, "https://example.com/archived/1",
             archivedDate, isSelected: false);
 
-        var archivedDetail = await fixture.Client.GetFromJsonAsync<JsonElement>($"/api/documents/{archived.Id}");
+        Assert.IsType<StubAIGateway>(scope.ServiceProvider.GetRequiredService<IAIGateway>());
+        using var originalResponse = await AskAsync(historicalTerm);
+        Assert.Equal(HttpStatusCode.OK, originalResponse.StatusCode);
+        var originalAnswer = await originalResponse.Content.ReadFromJsonAsync<JsonElement>();
+        var originalSource = Assert.Single(originalAnswer.GetProperty("sources").EnumerateArray());
+        var originalId = originalSource.GetProperty("documentId").GetGuid();
+        Assert.Equal(archived.Id, originalId);
+
+        await using (var transaction = await db.Database.BeginTransactionAsync())
+        {
+            await db.Database.ExecuteSqlAsync($"""
+                UPDATE "LegalDocuments" SET "IsSelected" = false WHERE "Id" = {archived.Id};
+                UPDATE "LegalDocuments" SET "IsSelected" = true WHERE "Id" = {selected.Id};
+                """);
+            await transaction.CommitAsync();
+        }
+
+        var archivedDetail = await fixture.Client.GetFromJsonAsync<JsonElement>($"/api/documents/{originalId}");
         AssertRevision(archivedDetail, archived, actId, 1, archivedUrl, archivedDate, isSelected: false);
+        var originalRange = originalSource.GetProperty("textRange");
+        var originalContent = archivedDetail.GetProperty("content").GetString()!;
+        Assert.Equal(originalSource.GetProperty("excerpt").GetString(), originalContent.Substring(
+            originalRange.GetProperty("start").GetInt32(), originalRange.GetProperty("length").GetInt32()));
         var archivedSource = Assert.Single(archivedDetail.GetProperty("lawSources").EnumerateArray());
         Assert.Equal("https://example.com/civil/source", archivedSource.GetProperty("url").GetString());
         AssertRevision(await fixture.Client.GetFromJsonAsync<JsonElement>($"/api/documents/{selected.Id}"),
@@ -190,8 +211,6 @@ public sealed class DocumentRevisionTests(LawApiFixture fixture) : IClassFixture
         Assert.Equal(topic.Id, catalogTopic.Id);
         Assert.Empty((await fixture.Client.GetFromJsonAsync<TopicDto[]>("/api/topics?country=CH"))!);
 
-        // Do not send fixtures to an external model even if an override is present.
-        Assert.IsType<StubAIGateway>(scope.ServiceProvider.GetRequiredService<IAIGateway>());
         using var noMatch = await AskAsync(historicalTerm);
         Assert.Equal(HttpStatusCode.NotFound, noMatch.StatusCode);
         using var match = await AskAsync(sharedTerm);

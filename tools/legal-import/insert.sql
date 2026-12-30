@@ -17,6 +17,8 @@ DECLARE
     topic_id uuid;
     topic_name CONSTANT text := 'Конституционное право';
     selected_act_id uuid;
+    touched_acts uuid[] := '{}';
+    unselected_act_id uuid;
     inserted integer := 0;
     upgraded integer := 0;
 BEGIN
@@ -144,9 +146,6 @@ BEGIN
                 UPDATE "LegalDocuments" SET "IsSelected" = false
                 WHERE "ActId" = item.act_id AND "IsSelected";
                 selected_act_id := item.act_id;
-            ELSIF NOT EXISTS (SELECT FROM "LegalDocuments" WHERE "ActId" = item.act_id) THEN
-                RAISE EXCEPTION '% v%: the first revision of an act must request selection',
-                    item.act_id, item.version;
             END IF;
             INSERT INTO "LawSources"
                 ("Id", "Name", "Title", "Url", "Publisher", "Type", "Description", "PublishedAt", "CreatedAtUtc")
@@ -162,6 +161,9 @@ BEGIN
                     item.published_at, item.is_selected);
             INSERT INTO "LegalDocumentLawSources" ("LawSourcesId", "LegalDocumentsId")
             VALUES (item.source_id, item.doc_id);
+            IF touched_acts[cardinality(touched_acts)] IS DISTINCT FROM item.act_id THEN
+                touched_acts := array_append(touched_acts, item.act_id);
+            END IF;
             inserted := inserted + 1;
         END IF;
 
@@ -184,6 +186,16 @@ BEGIN
             RAISE EXCEPTION '% v%: incomplete or modified search fragments', item.act_id, item.version;
         END IF;
     END LOOP;
+
+    SELECT touched.act_id INTO unselected_act_id
+    FROM unnest(touched_acts) AS touched(act_id)
+    WHERE NOT EXISTS (
+        SELECT FROM "LegalDocuments" d WHERE d."ActId" = touched.act_id AND d."IsSelected"
+    )
+    LIMIT 1;
+    IF FOUND THEN
+        RAISE EXCEPTION '%: select a revision for the act in this import', unselected_act_id;
+    END IF;
     RAISE NOTICE 'New documents: %', inserted;
     RAISE NOTICE 'Upgraded legacy documents: %', upgraded;
 END;

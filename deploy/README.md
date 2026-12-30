@@ -90,3 +90,26 @@ which data would be lost. A manifest check is not a full restore test.
 The initial official-document dataset is imported separately using
 `tools/legal-import/README.md`; it is not embedded in an image or automatically
 overwritten on redeploy.
+
+## Frontend acceptance on staging
+
+1. Configure the staging Vite client's `VITE_API_URL` for public reads. Allow
+   its exact origin in `Cors:AllowedOrigins`. Check that a browser from that
+   origin can load the catalogue and that a preflight from an unlisted origin
+   does not get `Access-Control-Allow-Origin`.
+2. Choose a country and topic, open a document and submit a question through
+   the frontend's server-side endpoint. That server adds `X-API-Key` when
+   forwarding the request to Law. Check the browser's requests and built
+   bundle for accidental key exposure. Do not use a `VITE_` variable for it.
+3. Open the cited `documentId`. For an imported edition highlight
+   `content.slice(start, start + length)` and check that it equals `excerpt`.
+   Import another selected edition and reopen a saved citation; the same
+   `documentId` must still return the original text. Check that the glossary
+   language picker uses `/api/glossary/scopes` independently of the catalogue.
+4. With an empty test database expect `200` and `[]` for the country and topic
+   catalogues and `404` for an AI question without matching sources. With
+   matching sources and a test provider returning an upstream error, expect
+   `502` with no citations.
+5. Restore the staging dump to a separate database and run the same public
+   reads and citation check against the restored data before relying on the
+   backup for rollback.

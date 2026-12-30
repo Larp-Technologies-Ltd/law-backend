@@ -1,3 +1,4 @@
+using System.Data;
 using Law.Application.Library;
 using Law.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -121,6 +122,10 @@ public sealed class DocumentReader(AppDbContext context) : IDocumentReader
         var sql = template
             .Replace("__CONFIG__", isUkrainian ? "'russian'" : "'simple'", StringComparison.Ordinal)
             .Replace("__VECTOR__", isUkrainian ? "\"SearchVectorSlavic\"" : "\"SearchVector\"", StringComparison.Ordinal);
+
+        // Rank and load documents from the same snapshot, even during a revision switch.
+        await using var snapshot = await context.Database.BeginTransactionAsync(
+            IsolationLevel.RepeatableRead, cancellationToken);
         var matches = await context.Database.SqlQueryRaw<FragmentMatch>(
             sql,
             new NpgsqlParameter("terms", NpgsqlDbType.Text) { Value = terms },
@@ -136,6 +141,7 @@ public sealed class DocumentReader(AppDbContext context) : IDocumentReader
             .Include(document => document.LawSources)
             .Where(document => document.IsSelected && ids.Contains(document.Id))
             .ToDictionaryAsync(document => document.Id, cancellationToken);
+        await snapshot.CommitAsync(cancellationToken);
 
         var sources = new List<RetrievedSource>(matches.Length);
         foreach (var match in matches)
@@ -152,7 +158,11 @@ public sealed class DocumentReader(AppDbContext context) : IDocumentReader
                 continue;
 
             var excerpt = LimitExcerpt(match.Text, out var leadingWhitespace);
-            sources.Add(new RetrievedSource(document, excerpt) { ExcerptStart = start + leadingWhitespace });
+            sources.Add(new RetrievedSource(document, excerpt)
+            {
+                // A legacy document can still change under the same ID while AI is responding.
+                ExcerptStart = document.ActId.HasValue ? start + leadingWhitespace : null
+            });
         }
         return sources.ToArray();
     }

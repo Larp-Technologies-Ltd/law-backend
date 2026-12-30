@@ -45,6 +45,7 @@ public sealed class CitationRangeTests(LawApiFixture fixture) : IClassFixture<La
             db.Add(document);
             return Task.CompletedTask;
         });
+        await VersionDocumentAsync(document);
 
         var reply = JsonSerializer.Serialize(new
         {
@@ -106,6 +107,7 @@ public sealed class CitationRangeTests(LawApiFixture fixture) : IClassFixture<La
             db.AddRange(expected, foreign);
             return Task.CompletedTask;
         });
+        await VersionDocumentAsync(expected);
 
         using var factory = CreateFactory(new StubAIGateway());
         using var client = CreateClient(factory);
@@ -126,6 +128,7 @@ public sealed class CitationRangeTests(LawApiFixture fixture) : IClassFixture<La
         using var abroad = JsonDocument.Parse(await foundAbroad.Content.ReadAsStringAsync());
         var foreignSource = Assert.Single(abroad.RootElement.GetProperty("sources").EnumerateArray());
         Assert.Equal(foreign.Id, foreignSource.GetProperty("documentId").GetGuid());
+        Assert.False(foreignSource.TryGetProperty("textRange", out _));
     }
 
     [Fact]
@@ -172,6 +175,14 @@ public sealed class CitationRangeTests(LawApiFixture fixture) : IClassFixture<La
             });
         });
     }
+
+    private Task VersionDocumentAsync(LegalDocument document) => fixture.SeedAsync(db =>
+        db.Database.ExecuteSqlAsync($"""
+            UPDATE "LegalDocuments"
+            SET "ActId" = {document.Id}, "PublicationUrl" = 'https://example.org/test-edition',
+                "ContentSha256" = encode(sha256(convert_to("Content", 'UTF8')), 'hex')
+            WHERE "Id" = {document.Id};
+            """));
 
     private static HttpClient CreateClient(WebApplicationFactory<Program> factory)
     {

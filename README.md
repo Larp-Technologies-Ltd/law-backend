@@ -190,6 +190,13 @@ NVIDIA возвращает структурированные утвержде�
   маршрут собственный, `finish_reason` — snake_case, поля `usage` —
   `promptTokens`, `completionTokens`, `totalTokens` и `source`.
 
+  `sources[].documentId` открывает конкретную редакцию по
+  `GET /api/documents/{id}`. Для импортированной редакции `sources[].textRange`
+  содержит `start` (от нуля) и `length` в единицах UTF-16: выражение
+  `content.slice(start, start + length)` возвращает ровно `excerpt`. У старых
+  документов без метаданных редакции `textRange` не передаётся: их текст может
+  обновиться под прежним ID.
+
 ### Глоссарий
 
 - `GET /api/glossary/scopes` → массив `{ country, language }` по коду страны,
