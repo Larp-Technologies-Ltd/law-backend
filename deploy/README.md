@@ -16,6 +16,8 @@ AI__Provider=nvidia
 AI__DefaultModel=qwen/qwen4-35b-a3b
 AI__Nvidia__ApiKey=<nvidia-key>
 LAW_FRONTEND_ORIGIN=https://samedy.xyz
+# Pinned image for manual/Dockge compose runs; CI overrides it per deploy:
+LAW_IMAGE_TAG=<40-char SHA of the deployed image>
 ```
 
 Never expose `.env` or `AI__AccessKey` in a public client, repository, logs or
@@ -35,6 +37,14 @@ virtualHosts."law-api.samedy.xyz".extraConfig = ''
 
 Use `sudo nixos-rebuild switch --flake /etc/nixos#nixserver` after reviewing
 the change. The server must be reachable on 80/443 for automatic certificates.
+
+The server exposes the deployment directory to Dockge as a stack via a
+symlink: `/opt/stacks/law-backend -> ~/law-backend` (the Dockge container
+also mounts `/home/samedy`, so the link resolves inside it). Dockge can then
+show status, restart, stop and tail logs for the stack. Its deploy button
+recreates containers from the `LAW_IMAGE_TAG` pinned in `.env` — a recovery
+aid, not a release mechanism; releases still happen only through CI, which
+exports its own `LAW_IMAGE_TAG` and takes precedence over the file.
 
 ## CI/CD
 
