@@ -7,7 +7,7 @@ namespace Law.Api.Controllers;
 [Route("api/documents")]
 public sealed class DocumentsController(DocumentService documents) : ControllerBase
 {
-    [HttpGet]
+    [HttpGet(Name = "ListLegalDocuments")]
     public async Task<ActionResult<PagedResponse<DocumentListItemDto>>> GetDocuments(
         [FromQuery] string? country = null,
         [FromQuery] Guid? topic = null,
@@ -18,7 +18,7 @@ public sealed class DocumentsController(DocumentService documents) : ControllerB
         return Ok(await documents.GetDocumentsAsync(country, topic, page, pageSize, cancellationToken));
     }
 
-    [HttpGet("{id:guid}")]
+    [HttpGet("{id:guid}", Name = "GetLegalDocumentRevision")]
     public async Task<ActionResult<DocumentDetailsDto>> GetDocumentById(
         Guid id,
         CancellationToken cancellationToken = default)

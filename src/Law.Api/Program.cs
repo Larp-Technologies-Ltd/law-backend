@@ -5,6 +5,7 @@ using Law.Infrastructure;
 using Law.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.OpenApi;
 using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -21,6 +22,43 @@ builder.Services.AddInfrastructure(connectionString,
     builder.Configuration["AI:Provider"] ?? "stub",
     builder.Configuration["AI:Nvidia:ApiKey"]);
 builder.Services.AddControllers();
+builder.Services.AddOpenApi(options =>
+{
+    options.AddOperationTransformer((operation, _, _) =>
+    {
+        if (operation.OperationId is "ListLegalGlossaryTerms" or "GetLegalGlossaryTerm")
+        {
+            foreach (var parameter in operation.Parameters ?? [])
+            {
+                if (parameter is OpenApiParameter { In: ParameterLocation.Query, Name: "country" or "language" } glossaryScope)
+                    glossaryScope.Required = true;
+            }
+        }
+        return Task.CompletedTask;
+    });
+    options.AddDocumentTransformer((document, _, _) =>
+    {
+        if (document.Paths.TryGetValue("/api/ai/ask", out var path) &&
+            path.Operations?.TryGetValue(HttpMethod.Post, out var ask) == true)
+        {
+            const string scheme = "LawAiKey";
+            document.Components ??= new OpenApiComponents();
+            document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
+            document.Components.SecuritySchemes[scheme] = new OpenApiSecurityScheme
+            {
+                Type = SecuritySchemeType.ApiKey,
+                In = ParameterLocation.Header,
+                Name = AiAccessKeyFilter.HeaderName,
+                Description = "Server-side key. Required in production; never identify a chat owner with this key."
+            };
+            ask.Security = [new OpenApiSecurityRequirement
+            {
+                [new OpenApiSecuritySchemeReference(scheme, document)] = []
+            }];
+        }
+        return Task.CompletedTask;
+    });
+});
 builder.Services.AddScoped<AiAccessKeyFilter>();
 builder.Services.AddRateLimiter(options =>
 {
@@ -83,11 +121,12 @@ app.UseStatusCodePages(async context =>
 });
 
 app.MapControllers();
-app.MapGet("/health", () => Results.Ok());
+app.MapOpenApi().ExcludeFromDescription();
+app.MapGet("/health", () => Results.Ok()).WithName("GetHealth");
 app.MapGet("/health/ready", async (AppDbContext database, CancellationToken cancellationToken) =>
     await database.Database.CanConnectAsync(cancellationToken)
         ? Results.Ok()
-        : Results.StatusCode(StatusCodes.Status503ServiceUnavailable));
+        : Results.StatusCode(StatusCodes.Status503ServiceUnavailable)).WithName("GetReadiness");
 
 app.Run();
 

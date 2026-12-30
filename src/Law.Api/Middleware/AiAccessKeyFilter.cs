@@ -9,13 +9,15 @@ namespace Law.Api.Middleware;
 /// <summary>Protects paid AI calls independently of public document endpoints.</summary>
 public sealed class AiAccessKeyFilter(IConfiguration configuration) : IAuthorizationFilter
 {
+    internal const string HeaderName = "X-API-Key";
+
     public void OnAuthorization(AuthorizationFilterContext context)
     {
         var expected = configuration["AI:AccessKey"];
         if (string.IsNullOrEmpty(expected))
             return; // Startup forbids this in Production.
 
-        var headers = context.HttpContext.Request.Headers["X-API-Key"];
+        var headers = context.HttpContext.Request.Headers[HeaderName];
         var candidate = headers.Count == 1 ? headers[0] : null;
         if (candidate is not null && candidate.Length <= 512 &&
             CryptographicOperations.FixedTimeEquals(

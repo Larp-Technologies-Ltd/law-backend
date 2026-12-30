@@ -14,7 +14,13 @@ public sealed class AiController(AIService ai, TimeProvider clock, IConfiguratio
 {
     private static readonly SemaphoreSlim ConcurrentRequests = new(2);
 
-    [HttpPost("ask")]
+    [HttpPost("ask", Name = "AskLawWithSources")]
+    [ProducesResponseType<AiAskResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ApiError>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ApiError>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ApiError>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ApiError>(StatusCodes.Status429TooManyRequests)]
+    [ProducesResponseType<ApiError>(StatusCodes.Status502BadGateway)]
     public async Task<ActionResult<AiAskResponse>> Ask(
         [FromBody] AiAskRequest request,
         CancellationToken cancellationToken = default)

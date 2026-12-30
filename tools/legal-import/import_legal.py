@@ -322,6 +322,8 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--from-dir", type=Path, help="read previously saved originals offline")
     mode.add_argument("--manifest", type=Path, help="validate a local JSON manifest and its UTF-8 text files offline")
+    parser.add_argument("--country", type=str.upper, choices=SOURCES,
+                        help="select one pinned country instead of all four; incompatible with --manifest")
     parser.add_argument("--save-to", type=Path, help="save originals and extracted texts in a NEW directory")
     parser.add_argument("--ssh-host", help="SSH alias for deployed law-backend database")
     args = parser.parse_args()
@@ -329,6 +331,8 @@ def main():
         parser.error("--ssh-host requires --apply")
     if args.manifest and args.save_to:
         parser.error("--manifest cannot be combined with --save-to")
+    if args.manifest and args.country:
+        parser.error("--manifest cannot be combined with --country")
     if args.manifest:
         try:
             records = load_manifest(args.manifest)
@@ -347,7 +351,9 @@ def main():
 
 def load_pinned(args, parser):
     records, files = [], {}
-    for code, source in SOURCES.items():
+    codes = (args.country,) if args.country else SOURCES
+    for code in codes:
+        source = SOURCES[code]
         name = code + (".html" if code == "US" else ".pdf")
         try:
             data = fetch(source[3], args.from_dir / name if args.from_dir else None)
