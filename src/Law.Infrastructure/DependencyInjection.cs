@@ -17,6 +17,7 @@ public static class DependencyInjection
 
         services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
         services.AddScoped<IDocumentReader, DocumentReader>();
+        services.AddScoped<ICatalogReader, CatalogReader>();
         if (string.Equals(aiProvider, "stub", StringComparison.OrdinalIgnoreCase))
         {
             services.AddScoped<IAIGateway, StubAIGateway>();
