@@ -71,7 +71,7 @@ public sealed class CitationRangeTests(LawApiFixture fixture) : IClassFixture<La
         {
             // A verbatim match elsewhere in the full Content must not legitimize the quote.
             Assert.NotEmpty(handler.Body);
-            await AssertErrorAsync(response, HttpStatusCode.InternalServerError);
+            await AssertErrorAsync(response, HttpStatusCode.BadGateway);
             return;
         }
 
@@ -126,6 +126,32 @@ public sealed class CitationRangeTests(LawApiFixture fixture) : IClassFixture<La
         using var abroad = JsonDocument.Parse(await foundAbroad.Content.ReadAsStringAsync());
         var foreignSource = Assert.Single(abroad.RootElement.GetProperty("sources").EnumerateArray());
         Assert.Equal(foreign.Id, foreignSource.GetProperty("documentId").GetGuid());
+    }
+
+    [Fact]
+    public async Task Ask_ProviderUnavailable_ReturnsBadGatewayWithoutSources()
+    {
+        await fixture.ResetDatabaseAsync();
+        var document = LegalDocument.Create("Synthetic notice",
+            Country.Create("United States", "US"), Topic.Create("Notices"),
+            "Test law", content: "A permit notice is required.");
+        await fixture.SeedAsync(db =>
+        {
+            db.Add(document);
+            return Task.CompletedTask;
+        });
+
+        var handler = new NvidiaGatewayTests.RecordingHandler(HttpStatusCode.ServiceUnavailable, "");
+        using var providerClient = new HttpClient(handler)
+        {
+            BaseAddress = new Uri("https://provider.invalid/v1/")
+        };
+        using var factory = CreateFactory(new NvidiaAIGateway(providerClient, "local-test-key"));
+        using var client = CreateClient(factory);
+        using var response = await AskAsync(client, "US", "Which permit notice is required?");
+
+        Assert.NotEmpty(handler.Body);
+        await AssertErrorAsync(response, HttpStatusCode.BadGateway);
     }
 
     private WebApplicationFactory<Program> CreateFactory(IAIGateway gateway)
