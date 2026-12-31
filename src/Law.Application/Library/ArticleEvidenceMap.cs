@@ -12,6 +12,8 @@ public static class ArticleEvidenceMap
 {
     private static readonly Guid AccessLaw = new("030f85ac-f276-5b25-a5e9-0cc752af093c");
     private static readonly Guid Constitution = new("5016fa55-ae52-5334-9a21-b7765e8ed323");
+    private static readonly Guid AppealsLaw = new("d04519d4-baa2-52dc-8f7d-423223e0d3d1");
+    private static readonly Guid PersonalDataLaw = new("046414ae-617a-538c-98e2-bf0107655827");
 
     private const string Restrictions =
         "2. Обмеження доступу до інформації здійснюється відповідно до закону при дотриманні сукупності таких вимог:\n\n" +
@@ -51,6 +53,39 @@ public static class ArticleEvidenceMap
         "чи бездіяльності органів державної влади, органів місцевого\n" +
         "самоврядування, посадових і службових осіб.";
 
+    private const string PetitionTerms =
+        "Під зверненнями громадян слід розуміти викладені в письмовій або усній формі пропозиції (зауваження), заяви (клопотання) і скарги.";
+
+    private const string PetitionAddressee =
+        "Звернення адресуються органам державної влади і органам місцевого самоврядування, підприємствам, установам, організаціям незалежно від форми власності, об'єднанням громадян або посадовим особам, до повноважень яких належить вирішення порушених у зверненнях питань.";
+
+    private const string PetitionDeadline =
+        "Звернення розглядаються і вирішуються у термін не більше одного місяця від дня їх надходження, а ті, які не потребують додаткового вивчення, - невідкладно, але не пізніше п'ятнадцяти днів від дня їх отримання.";
+
+    private const string ConsentDefinition =
+        "згода суб'єкта персональних даних - добровільне волевиявлення фізичної особи (за умови її поінформованості) щодо надання дозволу на обробку її персональних даних відповідно до сформульованої мети їх обробки, висловлене у письмовій формі або у формі, що дає змогу зробити висновок про надання згоди.";
+
+    private const string ConsentWithdrawal =
+        "11) відкликати згоду на обробку персональних даних;";
+
+    private const string CorrectionDemand =
+        "6) пред'являти вмотивовану вимогу щодо зміни або знищення своїх персональних даних будь-яким володільцем та розпорядником персональних даних, якщо ці дані обробляються незаконно чи є недостовірними;";
+
+    private const string CorrectionProcedure =
+        "Володільці чи розпорядники персональних даних зобов'язані вносити зміни до персональних даних на підставі вмотивованої письмової вимоги суб'єкта персональних даних.";
+
+    private const string DataProtectionDuty =
+        "Володільці, розпорядники персональних даних та треті особи зобов'язані забезпечити захист цих даних від випадкових втрати або знищення, від незаконної обробки, у тому числі незаконного знищення чи доступу до персональних даних.";
+
+    private const string ComplaintRight =
+        "8) звертатися із скаргами на обробку своїх персональних даних до Уповноваженого або до суду;";
+
+    private const string AccessRights =
+        "2) отримувати інформацію про умови надання доступу до персональних даних, зокрема інформацію про третіх осіб, яким передаються його персональні дані;\n{Пункт 2 частини другої статті 8 із змінами, внесеними згідно із Законом № 5491-VI від 20.11.2012}\n3) на доступ до своїх персональних даних;";
+
+    private const string FreeAccess =
+        "Доступ суб'єкта персональних даних до даних про себе здійснюється безоплатно.";
+
     public static IReadOnlyList<ArticleEvidenceLink> All { get; } =
     [
         .. Links("access-restrictions", AccessLaw, Restrictions, "ст. 6, ч. 2",
@@ -84,7 +119,52 @@ public static class ArticleEvidenceMap
         .. Links("martial-law-rights-limits", Constitution, MartialLaw, "ст. 64, ч. 2",
             uk: "Стаття 64 Конституції передбачає, що окремі права можуть обмежуватися на визначений строк із зазначенням строку дії обмежень; водночас перелічені в ній права не підлягають обмеженню.",
             ru: "Статья 64 Конституции допускает ограничение отдельных прав на определённый срок с указанием срока действия ограничений; перечисленные в ней права ограничивать нельзя.",
-            en: "Article 64 of the Constitution allows certain rights to be restricted for a specified period, while rights listed there may not be restricted.")
+            en: "Article 64 of the Constitution allows certain rights to be restricted for a specified period, while rights listed there may not be restricted."),
+        // --- New links: laws imported from the Rada open-data API ---
+        .. Links("citizen-petition-right", AppealsLaw, PetitionTerms, "ст. 3",
+            uk: "Закон розрізняє пропозиції, заяви та скарги.",
+            ru: "Закон различает предложения, заявления и жалобы.",
+            en: "The law distinguishes suggestions, applications and complaints."),
+        .. Links("citizen-petition-right", AppealsLaw, PetitionDeadline, "ст. 20",
+            uk: "За статтею 20 загальний строк розгляду — не більше місяця, а звернення без потреби в додатковому вивченні розглядають невідкладно, не пізніше 15 днів.",
+            ru: "По статье 20 общий срок рассмотрения — не более месяца. Вопросы, не требующие дополнительного изучения, рассматривают безотлагательно, не позднее 15 дней.",
+            en: "Article 20 sets a general one-month limit; matters requiring no further review are handled promptly and within 15 days."),
+        .. Links("information-request-or-citizen-appeal", AppealsLaw, PetitionAddressee, "ст. 5",
+            uk: "Якщо ж ви просите орган перевірити обставини, розглянути проблему чи вчинити дію в межах повноважень, подайте звернення.",
+            ru: "Если вы просите орган проверить обстоятельства, рассмотреть проблему или принять меры в пределах его полномочий, подайте обращение.",
+            en: "If you want an authority to investigate circumstances, consider a problem or take action within its powers, submit an appeal."),
+        .. Links("consent-personal-data", PersonalDataLaw, ConsentDefinition, "ст. 2",
+            uk: "Згода за статтею 2 — добровільне й поінформоване волевиявлення щодо визначеної мети.",
+            ru: "По статье 2 согласие — добровольное и информированное волеизъявление для определённой цели.",
+            en: "Under Article 2, consent is a voluntary and informed indication of agreement for a specified purpose."),
+        .. Links("consent-personal-data", PersonalDataLaw, ConsentWithdrawal, "ст. 8, ч. 2, п. 11",
+            uk: "Стаття 8 передбачає право її відкликати.",
+            ru: "Статья 8 предусматривает право его отозвать.",
+            en: "Article 8 provides a right to withdraw it."),
+        .. Links("correct-personal-data", PersonalDataLaw, CorrectionDemand, "ст. 8, ч. 2, п. 6",
+            uk: "Стаття 8 дає право висунути вмотивовану вимогу змінити або знищити персональні дані, якщо вони недостовірні або обробляються незаконно.",
+            ru: "Статья 8 позволяет предъявить мотивированное требование об изменении или уничтожении персональных данных, если они недостоверны или обрабатываются незаконно.",
+            en: "Article 8 allows you to submit a reasoned request to change or destroy data that is inaccurate or unlawfully processed."),
+        .. Links("correct-personal-data", PersonalDataLaw, CorrectionProcedure, "ст. 20, ч. 1",
+            uk: "Стаття 20 визначає порядок внесення змін до даних.",
+            ru: "Статья 20 регулирует внесение изменений.",
+            en: "Article 20 governs changes to personal data."),
+        .. Links("protect-personal-data", PersonalDataLaw, DataProtectionDuty, "ст. 24",
+            uk: "Стаття 24 покладає обов’язок захищати дані від незаконної обробки, зокрема від незаконного доступу.",
+            ru: "Статья 24 требует защищать сведения от незаконной обработки, в том числе доступа.",
+            en: "Article 24 requires protection against unlawful processing, including unauthorised access."),
+        .. Links("protect-personal-data", PersonalDataLaw, ComplaintRight, "ст. 8, ч. 2, п. 8",
+            uk: "За статтею 8 ви можете заперечити проти обробки, звернутися до Уповноваженого Верховної Ради з прав людини або до суду.",
+            ru: "По статье 8 можно возразить против обработки и обратиться к Уполномоченному Верховной Рады по правам человека или в суд.",
+            en: "Under Article 8 you can object to processing or raise a complaint with the Ukrainian Parliament Commissioner for Human Rights or a court."),
+        .. Links("access-own-data", PersonalDataLaw, AccessRights, "ст. 8, ч. 2, п. 2–3",
+            uk: "Стаття 8 дає суб’єкту право на доступ до власних персональних даних і на інформацію про умови доступу до них.",
+            ru: "Статья 8 закрепляет право доступа к своим персональным данным и к информации об условиях доступа.",
+            en: "Article 8 provides access to your personal data and information on the terms of access."),
+        .. Links("access-own-data", PersonalDataLaw, FreeAccess, "ст. 19, ч. 1",
+            uk: "Стаття 16 регулює запит, а стаття 19 передбачає безоплатний доступ суб’єкта до даних про себе.",
+            ru: "Статья 16 регулирует запрос, а статья 19 предусматривает, что доступ субъекта к данным о себе предоставляется бесплатно.",
+            en: "Article 16 governs requests, while Article 19 provides that access to your own data is free.")
     ];
 
     private static ArticleEvidenceLink[] Links(
