@@ -209,7 +209,24 @@ COMMIT;
 SQL
 ```
 
+В манифесте редакций `documentType` по умолчанию равен `Constitution`.
+Для законов по информационному праву укажите `Law` (тема «Информационное право»).
+Изменить тип существующего акта при добавлении редакции нельзя.
+
 ## Стартовый набор UA
+
+Для закона № 2939-VI скачайте [копию Минюста](https://minjust.gov.ua/files/general/2025/12/05/20251205233622-86.docx).
+Следующие команды проверяют контрольные суммы DOCX и текста, наличие 26 статей
+и манифест. Надстрочные номера переданы через дефис. Вопрос о действии нормы
+на нужную дату требует отдельной проверки.
+
+```sh
+python3 tools/legal-import/prepare_2939.py 2939.docx "$HOME/law-2939"
+python3 tools/legal-import/import_legal.py --manifest "$HOME/law-2939/manifest.json"
+python3 tools/legal-import/import_articles.py tools/legal-import/data/ua-luna-articles.json
+```
+
+`ua-luna-articles.json` добавляет 29 тем на трёх языках к первому материалу.
 
 `data/ua-articles.json` содержит три языковые версии одного оригинального
 пояснения о запросе информации и обращении гражданина. Его первоисточник —

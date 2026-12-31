@@ -1,4 +1,5 @@
 using Law.Application.AIGateway;
+using Law.Domain.Entities;
 
 namespace Law.Api.Contracts;
 
@@ -14,26 +15,36 @@ internal static class AiResponseMapper
     public static AiAskResponse Map(AIGatewayResult result, AIRequest request, DateTimeOffset createdAt)
     {
         var answer = result.Answer;
-        var language = request.InterfaceLanguage;
+        var language = request.InterfaceLanguage ?? "en";
         var answerText = answer?.Text ?? (language switch
         {
             "uk" => "У знайдених джерелах недостатньо відомостей для відповіді.",
             "en" => "The sources found do not provide enough information to answer.",
             _ => "Недостаточно сведений в найденных источниках для ответа."
         });
+        if (answer is null && result.RelatedArticles.FirstOrDefault() is { } article)
+        {
+            var heading = language switch
+            {
+                "uk" => "Редакційне пояснення",
+                "en" => "Editorial guidance",
+                _ => "Редакционное пояснение"
+            };
+            answerText += $"\n\n{heading}: {article.Title}\n\n{article.Excerpt}";
+        }
         var disclaimer = language switch
         {
             "uk" => "Відповідь має інформаційний характер і не є юридичною консультацією. Перевіряйте актуальність джерел.",
             "en" => "This response is informational and is not legal advice. Check whether the sources are current.",
             _ => "Ответ носит информационный характер и не является юридической консультацией. Проверяйте актуальность источников."
         };
-        var provider = result.Provider == AIGatewayProvider.Nvidia ? "nvidia" : "stub";
+        var provider = result.Provider.ToString().ToLowerInvariant();
 
         return new AiAskResponse(
             $"chatcmpl-{provider}-{Guid.NewGuid():N}",
             "chat.completion",
             createdAt.ToUnixTimeSeconds(),
-            request.Model,
+            result.Provider == AIGatewayProvider.Library ? "library" : request.Model,
             [new AiChoiceDto(0, new AiResponseMessageDto("assistant", answerText), "stop")],
             (answer?.Citations ?? []).Select(citation => new AiSourceDto(
                 citation.Id,
@@ -46,6 +57,9 @@ internal static class AiResponseMapper
                 citation.LegalDocument.LawSources.Select(source => source.Url)
                     .Distinct(StringComparer.Ordinal).OrderBy(url => url, StringComparer.Ordinal).ToArray())
                 {
+                    VerifiedSnapshot = VerifiedPublication.Matches(citation.LegalDocument),
+                    SourceLabel = language.Pick("Our library", "Наша бібліотека", "Наша библиотека"),
+                    PublicationUrl = citation.LegalDocument.PublicationUrl,
                     TextRange = citation.ExcerptStart is int start
                         ? new AiTextRangeDto(start, citation.Excerpt.Length)
                         : null
@@ -55,7 +69,7 @@ internal static class AiResponseMapper
             MapUsage(result, request),
             result.Claims?.Select(claim =>
                 new AiClaimDto(claim.Text, claim.Citations.Select(citation => citation.Id).ToArray())).ToArray()
-                ?? []);
+                ?? []) { RelatedArticles = result.RelatedArticles };
     }
 
     private static AiUsageDto MapUsage(AIGatewayResult result, AIRequest request)

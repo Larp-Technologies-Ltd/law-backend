@@ -25,6 +25,7 @@ public sealed class AiAccessKeyFilter(IConfiguration configuration) : IAuthoriza
                 SHA256.HashData(Encoding.UTF8.GetBytes(candidate))))
             return;
 
-        context.Result = new UnauthorizedObjectResult(new ApiError("Недействительный API-ключ.", 401));
+        context.Result = new UnauthorizedObjectResult(new ApiError(context.HttpContext.Request.Preferred().Pick(
+            "Invalid API key.", "Недійсний ключ API.", "Недействительный API-ключ."), 401));
     }
 }

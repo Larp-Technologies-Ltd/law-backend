@@ -1,4 +1,5 @@
 using Law.Application.Library;
+using Law.Api.Contracts;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Law.Api.Controllers;
@@ -13,17 +14,24 @@ public sealed class DocumentsController(DocumentService documents) : ControllerB
         [FromQuery] Guid? topic = null,
         [FromQuery] int page = Pagination.DefaultPage,
         [FromQuery] int pageSize = Pagination.DefaultPageSize,
+        [FromQuery] string? language = null,
         CancellationToken cancellationToken = default)
     {
-        return Ok(await documents.GetDocumentsAsync(country, topic, page, pageSize, cancellationToken));
+        var code = Request.SelectLanguage(language);
+        var result = await documents.GetDocumentsAsync(country, topic, page, pageSize, cancellationToken);
+        return Ok(result with { Items = result.Items.Select(d => d with
+            { Country = d.Country.Localize(code), Topic = d.Topic.Localize(code) }).ToArray() });
     }
 
     [HttpGet("{id:guid}", Name = "GetLegalDocumentRevision")]
     public async Task<ActionResult<DocumentDetailsDto>> GetDocumentById(
         Guid id,
+        [FromQuery] string? language = null,
         CancellationToken cancellationToken = default)
     {
+        var code = Request.SelectLanguage(language);
         var document = await documents.GetDocumentByIdAsync(id, cancellationToken);
-        return document is null ? NotFound() : Ok(document);
+        return document is null ? NotFound() : Ok(document with
+            { Country = document.Country.Localize(code), Topic = document.Topic.Localize(code) });
     }
 }

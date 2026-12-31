@@ -20,6 +20,7 @@ public static class DependencyInjection
         services.AddScoped<ICatalogReader, CatalogReader>();
         services.AddScoped<IGlossaryReader, GlossaryReader>();
         services.AddScoped<IArticleReader, ArticleReader>();
+        services.AddScoped<IArticleSearch, ArticleReader>();
         if (string.Equals(aiProvider, "stub", StringComparison.OrdinalIgnoreCase))
         {
             services.AddScoped<IAIGateway, StubAIGateway>();

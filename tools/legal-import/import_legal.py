@@ -147,7 +147,7 @@ def prepare(code, source, data):
                    "Автоматическое извлечение; сверяйте с первоисточником. "
                    f"SHA-256 текста: {checksum}")
     return dict(code=code, country=country, title=title, publisher=publisher, url=url,
-                 description=description, content=text,
+                 description=description, content=text, document_type="Constitution",
                  doc_id=doc_id, source_id=str(uuid5(NAMESPACE_URL, url)),
                  act_id=doc_id, version=1, content_sha256=checksum,
                  is_selected=True, allow_legacy=True, requires_baseline=False)
@@ -205,10 +205,13 @@ def manifest_record(item, directory):
         raise ValueError("Every manifest entry must be an object")
     if missing := required - item.keys():
         raise ValueError(f"Missing fields: {', '.join(sorted(missing))}")
-    if unknown := item.keys() - required - MANIFEST_DATES.keys() - {"select"}:
+    if unknown := item.keys() - required - MANIFEST_DATES.keys() - {"select", "documentType"}:
         raise ValueError(f"Unknown fields: {', '.join(sorted(unknown))}")
 
-    record = {}
+    document_type = item.get("documentType", "Constitution")
+    if document_type not in ("Constitution", "Law"):
+        raise ValueError("documentType must be Constitution or Law")
+    record = {"document_type": document_type}
     for key, max_length in MANIFEST_FIELDS.items():
         value = item[key]
         if (not isinstance(value, str) or not value.strip() or "\0" in value
@@ -234,6 +237,8 @@ def manifest_record(item, directory):
     known_code = PINNED_CODES.get(act_id)
     if known_code and (version < 2 or record["code"] != known_code):
         raise ValueError(f"Pinned act {act_id} requires code {known_code} and version >= 2")
+    if known_code and document_type != "Constitution":
+        raise ValueError(f"Pinned act {act_id} requires documentType Constitution")
     is_selected = item.get("select", False)
     if type(is_selected) is not bool:
         raise ValueError("select must be a Boolean")
@@ -271,6 +276,7 @@ def load_manifest(path):
     versions = set()
     countries = {}
     act_codes = dict(PINNED_CODES)
+    act_types = {}
     urls = {source[3]: pinned_document_id(source[3]) for source in SOURCES.values()}
     titles = {(code, source[1]): urls[source[3]] for code, source in SOURCES.items()}
     records = []
@@ -280,6 +286,8 @@ def load_manifest(path):
             act_id, version, code = record["act_id"], record["version"], record["code"]
             if (act_id, version) in versions:
                 raise ValueError(f"Duplicate revision {act_id} v{version}")
+            if act_types.setdefault(act_id, record["document_type"]) != record["document_type"]:
+                raise ValueError(f"Conflicting documentType for act {act_id}")
             if (act_codes.setdefault(act_id, code) != code
                     or countries.setdefault(code, record["country"]) != record["country"]):
                 raise ValueError("Conflicting country for the act or country code")

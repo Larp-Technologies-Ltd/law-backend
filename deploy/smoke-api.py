@@ -120,8 +120,16 @@ class Smoke:
         self.check("/health")
         self.check("/health/ready")
         self.check("/openapi/v1.json", lambda data: isinstance(data["paths"], dict) and bool(data["paths"]))
+        self.check("/api/trusted-sources/UA", lambda data: isinstance(data, list) and bool(data)
+                   and all(urlsplit(item["url"]).hostname in ("ccu.gov.ua", "zakon.rada.gov.ua", "minjust.gov.ua") for item in data))
         self.check("/api/countries", lambda data: isinstance(data, list) and
-                   (not self.require_ua or any(item["code"] == "UA" for item in data)))
+                   (not self.require_ua or any(item["code"] == "UA" and item["name"] == "Ukraine" for item in data)))
+        if self.require_ua:
+            for language, name in (("uk", "Україна"), ("ru", "Украина")):
+                self.check("/api/countries?language=" + language,
+                           lambda data: any(item["code"] == "UA" and item["name"] == name for item in data))
+            self.check("/api/articles", lambda page: valid_page(page) and bool(page["items"])
+                       and all(item["language"] == "en" for item in page["items"]))
         self.check("/api/topics?country=UA",
                    lambda data: isinstance(data, list) and (not self.require_ua or bool(data)))
         self.collection("/api/documents", {"country": "UA"} if self.require_ua else None,

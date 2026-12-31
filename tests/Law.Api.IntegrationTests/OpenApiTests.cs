@@ -13,6 +13,7 @@ public sealed class OpenApiTests(LawApiFixture fixture) : IClassFixture<LawApiFi
         (string Path, string OperationId)[] reads =
         [
             ("/api/countries", "ListLawCountries"),
+            ("/api/trusted-sources/UA", "ListUkrainianOfficialReferences"),
             ("/api/topics", "ListLawTopics"),
             ("/api/documents", "ListLegalDocuments"),
             ("/api/documents/{id}", "GetLegalDocumentRevision"),

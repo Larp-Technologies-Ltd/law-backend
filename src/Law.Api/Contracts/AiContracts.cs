@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using Law.Application.AIGateway;
+using Law.Application.Library;
 
 namespace Law.Api.Contracts;
 
@@ -31,7 +32,10 @@ public sealed record AiAskResponse(
     string Disclaimer,
     DateOnly Date,
     AiUsageDto Usage,
-    IReadOnlyList<AiClaimDto> Claims);
+    IReadOnlyList<AiClaimDto> Claims)
+{
+    public IReadOnlyList<RelatedArticle> RelatedArticles { get; init; } = [];
+}
 
 public sealed record AiClaimDto(string Text, IReadOnlyList<Guid> CitationIds);
 
@@ -56,6 +60,9 @@ public sealed record AiSourceDto(
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public AiTextRangeDto? TextRange { get; init; }
+    public bool VerifiedSnapshot { get; init; }
+    public string SourceLabel { get; init; } = "Our library";
+    public string? PublicationUrl { get; init; }
 }
 
 public sealed record AiTextRangeDto(int Start, int Length);

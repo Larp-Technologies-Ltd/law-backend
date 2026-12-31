@@ -17,6 +17,7 @@ public sealed class AiLanguageTests(LawApiFixture fixture) : IClassFixture<LawAp
 {
     [Theory]
     [InlineData("uk-UA", "en-US", "Тестова відповідь")]
+    [InlineData(null, "fr", "Test answer")]
     [InlineData(null, "de;q=1, en-GB;q=0.9, ru;q=0.5", "Test answer")]
     [InlineData(null, "en;q=0, ru-RU;q=0.5", "Заглушка AIGateway")]
     public async Task Ask_PrefersInterfaceLanguageAndPreservesSourceText(

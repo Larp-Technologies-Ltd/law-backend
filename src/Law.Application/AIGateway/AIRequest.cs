@@ -76,7 +76,7 @@ public sealed record AIRequest
         if (interfaceLanguage is not null && language is null)
             throw new RequestValidationException("interfaceLanguage", "Поддерживаемые языки интерфейса: uk, ru, en.");
 
-        return new AIRequest(Array.AsReadOnly(normalized), DocumentFilter.Create(country, topic), normalizedModel, language);
+        return new AIRequest(Array.AsReadOnly(normalized), DocumentFilter.Create(country, topic), normalizedModel, language ?? "en");
     }
 
     public static string? NormalizeInterfaceLanguage(string? value)

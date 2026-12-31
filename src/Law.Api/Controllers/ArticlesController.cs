@@ -1,4 +1,5 @@
 using Law.Application.Library;
+using Law.Api.Contracts;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Law.Api.Controllers;
@@ -15,7 +16,7 @@ public sealed class ArticlesController(ArticleService articles) : ControllerBase
         CancellationToken cancellationToken = default)
     {
         return Ok(await articles.GetArticlesAsync(
-            DistinguishBlankLanguage(language), page, pageSize, cancellationToken));
+            Request.SelectLanguage(language), page, pageSize, cancellationToken));
     }
 
     [HttpGet("{slug}", Name = "GetLawArticle")]
@@ -25,11 +26,8 @@ public sealed class ArticlesController(ArticleService articles) : ControllerBase
         CancellationToken cancellationToken = default)
     {
         var article = await articles.GetArticleBySlugAsync(
-            slug, DistinguishBlankLanguage(language), cancellationToken);
+            slug, Request.SelectLanguage(language), cancellationToken);
         return article is null ? NotFound() : Ok(article);
     }
 
-    // MVC binds both a missing value and an explicitly blank query value as null.
-    private string? DistinguishBlankLanguage(string? language) =>
-        language ?? (Request.Query.ContainsKey("language") ? string.Empty : null);
 }

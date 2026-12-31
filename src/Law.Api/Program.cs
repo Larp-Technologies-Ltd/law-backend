@@ -65,7 +65,8 @@ builder.Services.AddRateLimiter(options =>
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     options.OnRejected = async (context, cancellationToken) =>
         await context.HttpContext.Response.WriteAsJsonAsync(
-            new ApiError("Превышен лимит AI-запросов.", 429), cancellationToken);
+            new ApiError(context.HttpContext.Request.Preferred().Pick("AI request limit exceeded.",
+                "Перевищено ліміт AI-запитів.", "Превышен лимит AI-запросов."), 429), cancellationToken);
     options.AddPolicy("ai", _ => RateLimitPartition.GetFixedWindowLimiter(
         "ai-global", _ => new FixedWindowRateLimiterOptions
         {
@@ -78,9 +79,8 @@ builder.Services.Configure<ApiBehaviorOptions>(options =>
 {
     options.InvalidModelStateResponseFactory = context =>
     {
-        var message = context.ModelState.Values.SelectMany(value => value.Errors)
-            .Select(error => string.IsNullOrWhiteSpace(error.ErrorMessage) ? "Некорректный запрос." : error.ErrorMessage)
-            .FirstOrDefault() ?? "Некорректный запрос.";
+        var message = context.HttpContext.Request.Preferred().Pick(
+            "Invalid request.", "Некоректний запит.", "Некорректный запрос.");
         return new BadRequestObjectResult(new ApiError(message, StatusCodes.Status400BadRequest));
     };
 });
@@ -105,18 +105,28 @@ if (builder.Configuration.GetValue("Database:AutoMigrate", true))
 app.UseExceptionHandler(handler => handler.Run(async context =>
 {
     context.Response.StatusCode = StatusCodes.Status500InternalServerError;
-    await context.Response.WriteAsJsonAsync(new ApiError("Внутренняя ошибка сервера.", 500));
+    await context.Response.WriteAsJsonAsync(new ApiError(context.Request.Preferred().Pick(
+        "Internal server error.", "Внутрішня помилка сервера.", "Внутренняя ошибка сервера."), 500));
 }));
 if (!builder.Environment.IsProduction())
     app.UseHttpsRedirection();
 app.UseRouting();
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path.StartsWithSegments("/api"))
+        context.Response.Headers.AppendCommaSeparatedValues("Vary", "Accept-Language");
+    await next();
+});
 app.UseCors("Frontend");
 app.UseRateLimiter();
 app.UseStatusCodePages(async context =>
 {
     var response = context.HttpContext.Response;
+    var code = context.HttpContext.Request.Preferred();
     await response.WriteAsJsonAsync(new ApiError(
-        response.StatusCode == 404 ? "Ресурс не найден." : "Ошибка запроса.",
+        response.StatusCode == 404
+            ? code.Pick("Resource not found.", "Ресурс не знайдено.", "Ресурс не найден.")
+            : code.Pick("Request failed.", "Помилка запиту.", "Ошибка запроса."),
         response.StatusCode));
 });
 

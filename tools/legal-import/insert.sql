@@ -15,7 +15,7 @@ DECLARE
     existing_document "LegalDocuments"%ROWTYPE;
     country_id uuid;
     topic_id uuid;
-    topic_name CONSTANT text := 'Конституционное право';
+    topic_name text;
     selected_act_id uuid;
     touched_acts uuid[] := '{}';
     unselected_act_id uuid;
@@ -25,14 +25,10 @@ BEGIN
     IF current_database() <> 'law' THEN
         RAISE EXCEPTION 'Expected database law';
     END IF;
-    INSERT INTO "Topics" ("Id", "Name", "CreatedAtUtc")
-    VALUES (gen_random_uuid(), topic_name, now()) ON CONFLICT ("Name") DO NOTHING;
-    SELECT "Id" INTO STRICT topic_id FROM "Topics" WHERE "Name" = topic_name;
-
     FOR item IN
         SELECT * FROM jsonb_to_recordset(convert_from(decode('__HEX__', 'hex'), 'UTF8')::jsonb)
         AS r(code text, country text, title text, publisher text, url text,
-             description text, content text, doc_id uuid, source_id uuid,
+             description text, content text, document_type text, doc_id uuid, source_id uuid,
              act_id uuid, version integer, content_sha256 text, published_at date,
              adopted_at date, effective_from date, effective_to date, is_selected boolean,
              allow_legacy boolean, requires_baseline boolean)
@@ -41,6 +37,18 @@ BEGIN
         IF item.content_sha256 IS DISTINCT FROM encode(sha256(convert_to(item.content, 'UTF8')), 'hex') THEN
             RAISE EXCEPTION '% v%: content does not match SHA-256', item.act_id, item.version;
         END IF;
+        CASE item.document_type
+            WHEN 'Constitution' THEN topic_name := 'Конституционное право';
+            WHEN 'Law' THEN topic_name := 'Информационное право';
+            ELSE RAISE EXCEPTION 'Invalid documentType: %', item.document_type;
+        END CASE;
+        IF (item.allow_legacy OR item.requires_baseline) AND item.document_type <> 'Constitution' THEN
+            RAISE EXCEPTION '%: pinned act requires documentType Constitution', item.act_id;
+        END IF;
+        INSERT INTO "Topics" ("Id", "Name", "CreatedAtUtc")
+        VALUES (gen_random_uuid(), topic_name, now()) ON CONFLICT ("Name") DO NOTHING;
+        SELECT "Id" INTO STRICT topic_id FROM "Topics" WHERE "Name" = topic_name;
+
         INSERT INTO "Countries" ("Id", "Code", "Name", "CreatedAtUtc")
         VALUES (gen_random_uuid(), item.code, item.country, now())
         ON CONFLICT ("Code") DO NOTHING;
@@ -51,6 +59,12 @@ BEGIN
             WHERE "ActId" = item.act_id AND "CountryId" <> country_id
         ) THEN
             RAISE EXCEPTION '% v%: country differs from the act', item.act_id, item.version;
+        END IF;
+        IF EXISTS (
+            SELECT FROM "LegalDocuments"
+            WHERE "ActId" = item.act_id AND "Type" IS DISTINCT FROM item.document_type
+        ) THEN
+            RAISE EXCEPTION '% v%: documentType differs from the act', item.act_id, item.version;
         END IF;
         IF NOT item.allow_legacy AND EXISTS (
             SELECT FROM "LegalDocuments" WHERE "Id" = item.act_id AND "ActId" IS NULL
@@ -98,7 +112,7 @@ BEGIN
                 WHERE d."Id" = item.doc_id AND s."Id" = item.source_id
                   AND d."CountryId" = country_id AND d."TopicId" = topic_id
                   AND d."Title" = item.title AND d."Content" = item.content
-                  AND d."Description" = item.description AND d."Type" = 'Constitution'
+                  AND d."Description" = item.description AND d."Type" = item.document_type
                   AND d."AdoptedAt" IS NOT DISTINCT FROM item.adopted_at
                   AND d."EffectiveFrom" IS NOT DISTINCT FROM item.effective_from
                   AND d."EffectiveTo" IS NOT DISTINCT FROM item.effective_to
@@ -156,7 +170,7 @@ BEGIN
                  "AdoptedAt", "EffectiveFrom", "EffectiveTo", "ActId", "Version", "ContentSha256",
                  "PublicationUrl", "PublishedAt", "IsSelected")
             VALUES (item.doc_id, item.title, item.description, item.content,
-                    'Constitution', country_id, topic_id, now(), item.adopted_at, item.effective_from,
+                    item.document_type, country_id, topic_id, now(), item.adopted_at, item.effective_from,
                     item.effective_to, item.act_id, item.version, item.content_sha256, item.url,
                     item.published_at, item.is_selected);
             INSERT INTO "LegalDocumentLawSources" ("LawSourcesId", "LegalDocumentsId")

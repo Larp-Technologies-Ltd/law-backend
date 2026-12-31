@@ -103,12 +103,12 @@ public sealed class CatalogEndpointTests(LawApiFixture fixture) : IClassFixture<
     public async Task GetTopics_InvalidCountry_ReturnsDocumentFilterError(string country)
     {
         await fixture.ResetDatabaseAsync();
-        var expected = Assert.Throws<RequestValidationException>(() => DocumentFilter.Create(country, null));
+        Assert.Throws<RequestValidationException>(() => DocumentFilter.Create(country, null));
 
         using var response = await fixture.Client.GetAsync($"/api/topics?country={Uri.EscapeDataString(country)}");
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal(new ApiError(expected.Message, 400), await response.Content.ReadFromJsonAsync<ApiError>());
+        Assert.Equal(new ApiError("Invalid field: country.", 400), await response.Content.ReadFromJsonAsync<ApiError>());
     }
 
     [Fact]
@@ -139,5 +139,77 @@ public sealed class CatalogEndpointTests(LawApiFixture fixture) : IClassFixture<
         Assert.Equal(document.Id, item.Id);
         Assert.Equal(country, item.Country);
         Assert.Equal(topic, item.Topic);
+    }
+
+    [Theory]
+    [InlineData(null, null, "Ukraine", "Constitutional law")]
+    [InlineData("en", null, "Ukraine", "Constitutional law")]
+    [InlineData("uk", null, "Україна", "Конституційне право")]
+    [InlineData("ru", null, "Украина", "Конституционное право")]
+    [InlineData(null, "uk;q=0.8,en;q=0.2", "Україна", "Конституційне право")]
+    [InlineData(null, "ru;q=0.9,en;q=0.8", "Украина", "Конституционное право")]
+    [InlineData("en", "uk;q=1", "Ukraine", "Constitutional law")]
+    public async Task UkraineCatalogAndDocuments_LocalizeUsingQueryThenAcceptLanguage(
+        string? language, string? acceptLanguage, string countryName, string topicName)
+    {
+        await fixture.ResetDatabaseAsync();
+        var ukraine = Country.Create("Украина", "UA", "Україна", "🇺🇦", "uk");
+        var topic = Topic.Create("Конституционное право");
+        var document = LegalDocument.Create("Constitution", ukraine, topic, "Constitution", content: "Constitution text");
+        await fixture.SeedAsync(db =>
+        {
+            db.AddRange(document, LegalDocument.Create("Other", Country.Create("France", "FR"),
+                Topic.Create("Other law"), "Other text"));
+            return Task.CompletedTask;
+        });
+
+        using var countriesResponse = await SendAsync("/api/countries", language, acceptLanguage);
+        Assert.Equal(HttpStatusCode.OK, countriesResponse.StatusCode);
+        var countries = await countriesResponse.Content.ReadFromJsonAsync<CountryDto[]>();
+        var country = Assert.Single(countries!, c => c.Code == "UA");
+        Assert.Equal(new CountryDto(ukraine.Id, "UA", countryName, "Україна", "🇺🇦", "uk"), country);
+
+        using var topicsResponse = await SendAsync("/api/topics?country=UA", language, acceptLanguage);
+        Assert.Equal(HttpStatusCode.OK, topicsResponse.StatusCode);
+        var topics = await topicsResponse.Content.ReadFromJsonAsync<TopicDto[]>();
+        Assert.NotNull(topics);
+        Assert.Equal([new TopicDto(topic.Id, topicName)], topics);
+
+        using var pageResponse = await SendAsync($"/api/documents?country=UA&topic={topic.Id}", language, acceptLanguage);
+        Assert.Equal(HttpStatusCode.OK, pageResponse.StatusCode);
+        var page = await pageResponse.Content.ReadFromJsonAsync<PagedResponse<DocumentListItemDto>>();
+        Assert.NotNull(page);
+        var item = Assert.Single(page.Items);
+        Assert.Equal(document.Id, item.Id);
+        Assert.Equal(country, item.Country);
+        Assert.Equal(topics![0], item.Topic);
+        using var detailResponse = await SendAsync($"/api/documents/{document.Id}", language, acceptLanguage);
+        Assert.Equal(HttpStatusCode.OK, detailResponse.StatusCode);
+        var detail = await detailResponse.Content.ReadFromJsonAsync<DocumentDetailsDto>();
+        Assert.NotNull(detail);
+        Assert.Equal("Constitution text", detail.Content);
+        Assert.Equal(country, detail.Country);
+        Assert.Equal(topics[0], detail.Topic);
+    }
+
+    [Fact]
+    public async Task CatalogAndDocuments_RejectUnsupportedLanguage()
+    {
+        await fixture.ResetDatabaseAsync();
+        foreach (var path in new[] { "/api/countries?language=fr", "/api/topics?language=fr",
+                     "/api/documents?language=fr", $"/api/documents/{Guid.NewGuid()}?language=fr" })
+        {
+            using var response = await fixture.Client.GetAsync(path);
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        }
+    }
+
+    private async Task<HttpResponseMessage> SendAsync(string path, string? language, string? acceptLanguage)
+    {
+        var query = language is null ? path : $"{path}{(path.Contains('?') ? '&' : '?')}language={language}";
+        using var request = new HttpRequestMessage(HttpMethod.Get, query);
+        if (acceptLanguage is not null)
+            request.Headers.TryAddWithoutValidation("Accept-Language", acceptLanguage);
+        return await fixture.Client.SendAsync(request);
     }
 }

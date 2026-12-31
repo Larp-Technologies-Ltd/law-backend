@@ -5,7 +5,7 @@ namespace Law.Application.Library;
 
 public sealed class ArticleService(IArticleReader articles)
 {
-    private const string DefaultLanguage = "uk";
+    private const string DefaultLanguage = "en";
 
     public Task<PagedResponse<ArticleListItemDto>> GetArticlesAsync(
         string? language, int page, int pageSize, CancellationToken cancellationToken)

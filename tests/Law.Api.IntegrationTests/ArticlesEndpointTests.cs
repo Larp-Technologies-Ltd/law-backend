@@ -18,7 +18,7 @@ public sealed class ArticlesEndpointTests(LawApiFixture fixture) : IClassFixture
     public Task DisposeAsync() => Task.CompletedTask;
 
     [Theory]
-    [InlineData("", "uk")]
+    [InlineData("", "en")]
     [InlineData("?language=%20uK%20", "uk")]
     [InlineData("?language=%20RU%20", "ru")]
     [InlineData("?language=%20eN%20", "en")]
@@ -92,7 +92,7 @@ public sealed class ArticlesEndpointTests(LawApiFixture fixture) : IClassFixture
         var page = await GetOkJsonAsync($"{Route}?language=ru");
         Assert.Empty(AssertPage(page, 0, 1, 20));
         await AssertStatusAsync($"{Route}/uk-only?language=en", HttpStatusCode.NotFound);
-        await AssertStatusAsync($"{Route}/en-only", HttpStatusCode.NotFound);
+        await AssertStatusAsync($"{Route}/uk-only", HttpStatusCode.NotFound);
         await AssertStatusAsync($"{Route}/missing?language=uk", HttpStatusCode.NotFound);
     }
 
@@ -123,8 +123,8 @@ public sealed class ArticlesEndpointTests(LawApiFixture fixture) : IClassFixture
     [Fact]
     public async Task Detail_AcceptsSlugAtLengthBoundariesAndRejectsOneOver()
     {
-        var shortest = new Article("1", "uk");
-        var longest = new Article(new string('a', 128), "uk");
+        var shortest = new Article("1", "en");
+        var longest = new Article(new string('a', 128), "en");
         await SeedAsync(shortest, longest);
 
         AssertSummaryValues(await GetOkJsonAsync($"{Route}/{shortest.Slug}"), shortest);

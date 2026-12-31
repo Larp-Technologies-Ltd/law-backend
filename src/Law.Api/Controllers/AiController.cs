@@ -26,14 +26,11 @@ public sealed class AiController(AIService ai, TimeProvider clock, IConfiguratio
         CancellationToken cancellationToken = default)
     {
         if (!await ConcurrentRequests.WaitAsync(0, cancellationToken))
-            return StatusCode(429, new ApiError("Слишком много одновременных AI-запросов.", 429));
+            return StatusCode(429, new ApiError(Request.Preferred().Pick("Too many concurrent AI requests.",
+                "Забагато одночасних AI-запитів.", "Слишком много одновременных AI-запросов."), 429));
         try
         {
-            var headerLanguage = Request.GetTypedHeaders().AcceptLanguage
-                .Where(language => (language.Quality ?? 1) > 0)
-                .OrderByDescending(language => language.Quality ?? 1)
-                .Select(language => AIRequest.NormalizeInterfaceLanguage(language.Value.Value))
-                .FirstOrDefault(language => language is not null);
+            var headerLanguage = Request.Preferred();
             var aiRequest = request.ToApplicationRequest(configuration["AI:DefaultModel"], headerLanguage);
             var result = await ai.AskAsync(aiRequest, cancellationToken);
 
