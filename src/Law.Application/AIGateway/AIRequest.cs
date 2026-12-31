@@ -17,19 +17,22 @@ public sealed record AIRequest
     public IReadOnlyList<AIMessage> Messages { get; }
     public DocumentFilter Filter { get; }
     public string Model { get; }
+    public string? InterfaceLanguage { get; }
 
-    private AIRequest(IReadOnlyList<AIMessage> messages, DocumentFilter filter, string model)
+    private AIRequest(IReadOnlyList<AIMessage> messages, DocumentFilter filter, string model, string? interfaceLanguage)
     {
         Messages = messages;
         Filter = filter;
         Model = model;
+        InterfaceLanguage = interfaceLanguage;
     }
 
     public static AIRequest Create(
         IReadOnlyList<AIMessage?>? messages,
         string? country = null,
         Guid? topic = null,
-        string? model = null)
+        string? model = null,
+        string? interfaceLanguage = null)
     {
         if (messages is null || messages.Count == 0)
             throw new RequestValidationException("messages", "Список сообщений не может быть пустым.");
@@ -69,6 +72,24 @@ public sealed record AIRequest
         if (normalizedModel.Length > MaxModelLength)
             throw new RequestValidationException("model", $"Название модели не должно превышать {MaxModelLength} символов.");
 
-        return new AIRequest(Array.AsReadOnly(normalized), DocumentFilter.Create(country, topic), normalizedModel);
+        var language = NormalizeInterfaceLanguage(interfaceLanguage);
+        if (interfaceLanguage is not null && language is null)
+            throw new RequestValidationException("interfaceLanguage", "Поддерживаемые языки интерфейса: uk, ru, en.");
+
+        return new AIRequest(Array.AsReadOnly(normalized), DocumentFilter.Create(country, topic), normalizedModel, language);
+    }
+
+    public static string? NormalizeInterfaceLanguage(string? value)
+    {
+        var tag = value?.Trim();
+        if (string.IsNullOrEmpty(tag) || tag.Length > 35)
+            return null;
+
+        var parts = tag.Split('-');
+        if (parts.Any(part => part.Length is < 1 or > 8 || !part.All(char.IsAsciiLetterOrDigit)))
+            return null;
+
+        var language = parts[0].ToLowerInvariant();
+        return language is "uk" or "ru" or "en" ? language : null;
     }
 }

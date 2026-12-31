@@ -4,13 +4,29 @@ namespace Law.Api.Contracts;
 
 internal static class AiResponseMapper
 {
-    private const string Disclaimer =
-        "Ответ носит информационный характер и не является юридической консультацией. Проверяйте актуальность источников.";
+    public static string NoDocuments(string? language) => language switch
+    {
+        "uk" => "У базі не знайдено документів, що відповідають запиту й фільтрам.",
+        "en" => "No documents in the library matched the question and filters.",
+        _ => "В базе не найдено документов, подходящих под запрос и фильтры."
+    };
 
     public static AiAskResponse Map(AIGatewayResult result, AIRequest request, DateTimeOffset createdAt)
     {
         var answer = result.Answer;
-        var answerText = answer?.Text ?? "Недостаточно сведений в найденных источниках для ответа.";
+        var language = request.InterfaceLanguage;
+        var answerText = answer?.Text ?? (language switch
+        {
+            "uk" => "У знайдених джерелах недостатньо відомостей для відповіді.",
+            "en" => "The sources found do not provide enough information to answer.",
+            _ => "Недостаточно сведений в найденных источниках для ответа."
+        });
+        var disclaimer = language switch
+        {
+            "uk" => "Відповідь має інформаційний характер і не є юридичною консультацією. Перевіряйте актуальність джерел.",
+            "en" => "This response is informational and is not legal advice. Check whether the sources are current.",
+            _ => "Ответ носит информационный характер и не является юридической консультацией. Проверяйте актуальность источников."
+        };
         var provider = result.Provider == AIGatewayProvider.Nvidia ? "nvidia" : "stub";
 
         return new AiAskResponse(
@@ -34,7 +50,7 @@ internal static class AiResponseMapper
                         ? new AiTextRangeDto(start, citation.Excerpt.Length)
                         : null
                 }).ToArray(),
-            Disclaimer,
+            disclaimer,
             DateOnly.FromDateTime(createdAt.UtcDateTime),
             MapUsage(result, request),
             result.Claims?.Select(claim =>

@@ -11,11 +11,14 @@ public sealed record AiAskRequest(
     string? Country = null,
     Guid? Topic = null)
 {
-    public AIRequest ToApplicationRequest(string? defaultModel = null) => AIRequest.Create(
+    public string? InterfaceLanguage { get; init; }
+
+    public AIRequest ToApplicationRequest(string? defaultModel = null, string? headerLanguage = null) => AIRequest.Create(
         Messages?.Select(message => message is null ? null : new AIMessage(message.Role, message.Content)).ToArray(),
         Country,
         Topic,
-        string.IsNullOrWhiteSpace(Model) ? defaultModel : Model);
+        string.IsNullOrWhiteSpace(Model) ? defaultModel : Model,
+        InterfaceLanguage ?? headerLanguage);
 }
 
 public sealed record AiAskResponse(

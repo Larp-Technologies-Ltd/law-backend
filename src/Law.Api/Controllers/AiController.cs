@@ -29,11 +29,16 @@ public sealed class AiController(AIService ai, TimeProvider clock, IConfiguratio
             return StatusCode(429, new ApiError("Слишком много одновременных AI-запросов.", 429));
         try
         {
-            var aiRequest = request.ToApplicationRequest(configuration["AI:DefaultModel"]);
+            var headerLanguage = Request.GetTypedHeaders().AcceptLanguage
+                .Where(language => (language.Quality ?? 1) > 0)
+                .OrderByDescending(language => language.Quality ?? 1)
+                .Select(language => AIRequest.NormalizeInterfaceLanguage(language.Value.Value))
+                .FirstOrDefault(language => language is not null);
+            var aiRequest = request.ToApplicationRequest(configuration["AI:DefaultModel"], headerLanguage);
             var result = await ai.AskAsync(aiRequest, cancellationToken);
 
             if (result is null)
-                return NotFound(new ApiError("В базе не найдено документов, подходящих под запрос и фильтры.", 404));
+                return NotFound(new ApiError(AiResponseMapper.NoDocuments(aiRequest.InterfaceLanguage), 404));
 
             return Ok(AiResponseMapper.Map(result, aiRequest, clock.GetUtcNow()));
         }

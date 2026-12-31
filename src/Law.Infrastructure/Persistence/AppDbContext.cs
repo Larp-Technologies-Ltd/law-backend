@@ -14,6 +14,8 @@ public sealed class AppDbContext : DbContext
 
     public DbSet<GlossaryTerm> GlossaryTerms => Set<GlossaryTerm>();
 
+    public DbSet<Article> Articles => Set<Article>();
+
     public DbSet<LegalDocument> LegalDocuments => Set<LegalDocument>();
 
     public DbSet<LawSource> LawSources => Set<LawSource>();

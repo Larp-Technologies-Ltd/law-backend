@@ -301,7 +301,8 @@ def apply(records, ssh_host=None, *, template="insert.sql"):
         if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._-]*", ssh_host):
             raise ValueError("Invalid SSH host alias")
         command = [
-            "ssh", "-o", "BatchMode=yes", "--", ssh_host,
+            "ssh", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
+            "-o", "ConnectTimeout=15", "--", ssh_host,
             'id=$(docker ps -q --filter label=com.docker.compose.project=law-backend '
             '--filter label=com.docker.compose.service=postgres); '
             'test -n "$id" && test "$(printf "%s\\n" "$id" | wc -l)" -eq 1 && '

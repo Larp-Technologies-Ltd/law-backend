@@ -81,3 +81,5 @@ jobs:
           tar -C "$RUNNER_TEMP" -cf - compose.yml image.tar.gz |
             ssh -i "$HOME/.ssh/law-deploy" -o BatchMode=yes -o StrictHostKeyChecking=yes \
               -o ConnectTimeout=15 "samedy@${DEPLOY_HOST}" "deploy ${GITHUB_SHA}"
+      - name: Verify public Law API
+        run: python3 deploy/smoke-api.py https://law-api.samedy.xyz

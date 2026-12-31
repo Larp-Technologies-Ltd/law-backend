@@ -1,4 +1,4 @@
-"""Validate an offline glossary manifest. Only --apply opens local Compose PostgreSQL."""
+"""Validate an offline glossary manifest. Only --apply opens PostgreSQL."""
 
 import argparse
 import json
@@ -98,14 +98,17 @@ def load_manifest(path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("path", type=Path, help="local JSON glossary manifest")
-    parser.add_argument("--apply", action="store_true", help="import into the local Compose database")
+    parser.add_argument("--apply", action="store_true", help="import into the Compose database")
+    parser.add_argument("--ssh-host", help="SSH alias for deployed law-backend database")
     args = parser.parse_args()
+    if args.ssh_host and not args.apply:
+        parser.error("--ssh-host requires --apply")
     try:
         records = load_manifest(args.path)
     except (OSError, ValueError) as exc:
         parser.error(f"{args.path}: {exc}")
     if args.apply:
-        apply(records, template="insert_glossary.sql")
+        apply(records, args.ssh_host, template="insert_glossary.sql")
     else:
         print(f"Проверено терминов: {len(records)}. Соединение с БД не открывалось.")
 

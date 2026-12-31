@@ -19,9 +19,13 @@ public sealed class StubAIGateway : IAIGateway
             ?? throw new InvalidDataException("AI вернул некорректный ответ с источниками.")).ToArray();
 
         var titles = string.Join("; ", sources.Select(source => source.Document.Title.Value));
-        var answer = LegalAnswer.Create(
-            $"Заглушка AIGateway: найдены документы по выбранным фильтрам в нашей базе: {titles}.",
-            citations);
+        var text = request.InterfaceLanguage switch
+        {
+            "uk" => $"Тестова відповідь: за вибраними фільтрами знайдено документи: {titles}.",
+            "en" => $"Test answer: documents found using the selected filters: {titles}.",
+            _ => $"Заглушка AIGateway: найдены документы по выбранным фильтрам в нашей базе: {titles}."
+        };
+        var answer = LegalAnswer.Create(text, citations);
 
         return Task.FromResult(new AIGatewayResult(answer, AIGatewayProvider.Stub));
     }

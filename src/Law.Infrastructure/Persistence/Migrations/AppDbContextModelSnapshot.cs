@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230215025_AddGlossaryProvenance";
+    public override string LastMigrationId => "20261230222758_AddLocalizedArticles";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -26,6 +26,66 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("Law.Domain.Entities.Article", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Body")
+                    .IsRequired()
+                    .HasMaxLength(65536)
+                    .HasColumnType("character varying(65536)");
+
+                b.Property<DateTimeOffset>("CreatedAtUtc")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Language")
+                    .IsRequired()
+                    .HasMaxLength(2)
+                    .HasColumnType("character varying(2)")
+                    .UseCollation("C");
+
+                b.Property<string>("Slug")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .UseCollation("C");
+
+                b.Property<string>("SourceReference")
+                    .IsRequired()
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)");
+
+                b.Property<string>("SourceUrl")
+                    .IsRequired()
+                    .HasMaxLength(2048)
+                    .HasColumnType("character varying(2048)");
+
+                b.Property<string>("Summary")
+                    .IsRequired()
+                    .HasMaxLength(1024)
+                    .HasColumnType("character varying(1024)");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Language", "Slug");
+
+                b.HasIndex("Slug", "Language")
+                    .IsUnique();
+
+                b.ToTable("Articles", t =>
+                    {
+                        t.HasCheckConstraint("CK_Articles_Language", " \"Language\" IN ('uk', 'ru', 'en') ");
+
+                        t.HasCheckConstraint("CK_Articles_Slug", " \"Slug\" ~ '^[a-z0-9]+(-[a-z0-9]+)*$' ");
+                    });
+            });
 
         modelBuilder.Entity("Law.Domain.Entities.Country", b =>
             {

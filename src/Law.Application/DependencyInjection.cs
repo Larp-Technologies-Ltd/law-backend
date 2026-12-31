@@ -11,6 +11,7 @@ public static class DependencyInjection
         services.AddScoped<DocumentService>();
         services.AddScoped<CatalogService>();
         services.AddScoped<GlossaryService>();
+        services.AddScoped<ArticleService>();
         services.AddScoped<AIService>();
 
         return services;
