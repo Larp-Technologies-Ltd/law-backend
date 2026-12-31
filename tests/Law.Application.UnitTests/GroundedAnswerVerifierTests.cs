@@ -44,4 +44,15 @@ public sealed class GroundedAnswerVerifierTests
         Assert.Throws<InvalidDataException>(() =>
             GroundedAnswerVerifier.Verify("not json", [source]));
     }
+
+    [Fact]
+    public void Verify_RejectsClaimContainingNulAsInvalidAnswer()
+    {
+        var (source, json) = Fixture();
+        var invalid = json.Replace("A claim", @"A\u0000claim");
+
+        var exception = Assert.Throws<InvalidDataException>(() =>
+            GroundedAnswerVerifier.Verify(invalid, [source]));
+        Assert.Equal(GroundedAnswerVerifier.InvalidAnswer().Message, exception.Message);
+    }
 }

@@ -18,8 +18,8 @@ public sealed class BridgeCleanup(IServiceScopeFactory scopes, TimeProvider cloc
                     .PurgeAsync(clock.GetUtcNow(), stoppingToken);
                 if (removed > 0) logger.LogInformation("Removed {Count} expired agent briefs", removed);
             }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { }
-            catch (Exception exc) when (logger.IsEnabled(LogLevel.Warning))
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { return; }
+            catch (Exception exc)
             {
                 logger.LogWarning(exc, "Agent brief cleanup failed; expiry remains enforced on reads");
             }

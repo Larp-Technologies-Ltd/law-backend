@@ -42,6 +42,7 @@ public static class GroundedAnswerVerifier
                     textJson.GetString() is not { } rawText ||
                     string.IsNullOrWhiteSpace(rawText) ||
                     rawText.Length > 2048 ||
+                    rawText.Contains('\0') ||
                     !item.TryGetProperty("evidence", out var evidenceJson) ||
                     evidenceJson.ValueKind != JsonValueKind.Array ||
                     evidenceJson.GetArrayLength() is < 1 or > 3)

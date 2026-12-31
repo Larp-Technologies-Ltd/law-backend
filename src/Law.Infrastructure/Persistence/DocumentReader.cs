@@ -97,7 +97,9 @@ public sealed class DocumentReader(AppDbContext context) : IDocumentReader
                        (SELECT count(*) FROM unnest(@term_items) AS term
                         WHERE f.__VECTOR__ @@ plainto_tsquery(__CONFIG__, term)) AS matched_terms,
                        ((d."PublicationUrl" = @publication_url AND d."ContentSha256" = @publication_hash)
-                         OR (d."PublicationUrl" = @law_url AND d."ContentSha256" = @law_hash)) IS TRUE AS snapshot_match,
+                         OR (d."PublicationUrl" = @law_url AND d."ContentSha256" = @law_hash)
+                         OR (d."PublicationUrl" = @appeals_url AND d."ContentSha256" = @appeals_hash)
+                         OR (d."PublicationUrl" = @personal_url AND d."ContentSha256" = @personal_hash)) IS TRUE AS snapshot_match,
                        ts_rank_cd(f.__VECTOR__, query.q) AS rank, d."CreatedAtUtc"
                 FROM "DocumentSearchFragments" f
                 JOIN "LegalDocuments" d ON d."Id" = f."DocumentId"
@@ -138,6 +140,10 @@ public sealed class DocumentReader(AppDbContext context) : IDocumentReader
             new NpgsqlParameter("publication_hash", NpgsqlDbType.Text) { Value = VerifiedPublication.Sha256 },
             new NpgsqlParameter("law_url", NpgsqlDbType.Text) { Value = VerifiedPublication.InformationLawUrl },
             new NpgsqlParameter("law_hash", NpgsqlDbType.Text) { Value = VerifiedPublication.InformationLawSha256 },
+            new NpgsqlParameter("appeals_url", NpgsqlDbType.Text) { Value = VerifiedPublication.AppealsLawUrl },
+            new NpgsqlParameter("appeals_hash", NpgsqlDbType.Text) { Value = VerifiedPublication.AppealsLawSha256 },
+            new NpgsqlParameter("personal_url", NpgsqlDbType.Text) { Value = VerifiedPublication.PersonalDataLawUrl },
+            new NpgsqlParameter("personal_hash", NpgsqlDbType.Text) { Value = VerifiedPublication.PersonalDataLawSha256 },
             new NpgsqlParameter("country", NpgsqlDbType.Text) { Value = (object?)filter.Country?.Value ?? DBNull.Value },
             new NpgsqlParameter("topic", NpgsqlDbType.Uuid) { Value = (object?)filter.TopicId ?? DBNull.Value },
             new NpgsqlParameter("limit", NpgsqlDbType.Integer) { Value = limit })

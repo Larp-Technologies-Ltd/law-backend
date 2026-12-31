@@ -226,7 +226,12 @@ python3 tools/legal-import/import_legal.py --manifest "$HOME/law-2939/manifest.j
 python3 tools/legal-import/import_articles.py tools/legal-import/data/ua-luna-articles.json
 ```
 
-`ua-luna-articles.json` добавляет 29 тем на трёх языках к первому материалу.
+`ua-luna-articles.json` добавляет 31 тему на трёх языках к первому материалу.
+Вместе с `ua-articles.json` это 32 темы и 96 языковых версий.
+После импорта проверьте `GET /api/articles/civil-claim-preparation?language=uk`
+и `GET /api/articles/civil-limitation-period?language=ru`. Эти пояснения
+ссылаются на кодексы на портале Верховной Рады; привязок к локальным
+снимкам для них нет.
 
 `data/ua-articles.json` содержит три языковые версии одного оригинального
 пояснения о запросе информации и обращении гражданина. Его первоисточник —

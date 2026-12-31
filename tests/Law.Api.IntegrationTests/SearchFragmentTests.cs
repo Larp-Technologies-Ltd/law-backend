@@ -8,6 +8,58 @@ namespace Law.Api.IntegrationTests;
 
 public sealed class SearchFragmentTests(LawApiFixture fixture) : IClassFixture<LawApiFixture>
 {
+    [Theory]
+    [InlineData(VerifiedPublication.AppealsLawUrl, VerifiedPublication.AppealsLawSha256)]
+    [InlineData(VerifiedPublication.PersonalDataLawUrl, VerifiedPublication.PersonalDataLawSha256)]
+    public async Task Search_UsesExactVerifiedPublicationPairForTieBreaking(string url, string hash)
+    {
+        await fixture.ResetDatabaseAsync();
+        var country = Country.Create("Ukraine", "UA");
+        var topic = Topic.Create("Law");
+        var verified = LegalDocument.Create("Verified", country, topic, "Law", content: "distinctiveword");
+        var ordinary = LegalDocument.Create("Ordinary", country, topic, "Law", content: "distinctiveword");
+        var wrongHash = LegalDocument.Create("Wrong hash", country, topic, "Law", content: "distinctiveword");
+        await fixture.SeedAsync(db =>
+        {
+            db.AddRange(verified, ordinary, wrongHash);
+            db.Entry(verified).Property(d => d.CreatedAtUtc).CurrentValue = DateTimeOffset.UnixEpoch;
+            db.Entry(ordinary).Property(d => d.CreatedAtUtc).CurrentValue = DateTimeOffset.UnixEpoch.AddDays(2);
+            db.Entry(wrongHash).Property(d => d.CreatedAtUtc).CurrentValue = DateTimeOffset.UnixEpoch.AddDays(1);
+            return Task.CompletedTask;
+        });
+
+        using var scope = fixture.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        // Shadow the table on this connection only: synthetic text cannot have a pinned hash.
+        await db.Database.OpenConnectionAsync();
+        try
+        {
+            await db.Database.ExecuteSqlRawAsync(
+                """CREATE TEMP TABLE "LegalDocuments" AS SELECT * FROM public."LegalDocuments" """);
+            await db.Database.ExecuteSqlAsync($"""
+                UPDATE "LegalDocuments"
+                SET "ActId" = "Id", "PublicationUrl" = {url}, "ContentSha256" = {hash}
+                WHERE "Id" = {verified.Id}
+                """);
+            await db.Database.ExecuteSqlAsync($"""
+                UPDATE "LegalDocuments"
+                SET "ActId" = "Id", "PublicationUrl" = {url}, "ContentSha256" = {new string('0', 64)}
+                WHERE "Id" = {wrongHash.Id}
+                """);
+
+            var reader = new DocumentReader(db);
+            var sources = await reader.FindRelevantSourcesAsync(
+                DocumentFilter.Create("UA", topic.Id), "distinctiveword", 5);
+
+            Assert.Equal(new[] { verified.Id, ordinary.Id, wrongHash.Id },
+                sources.Select(source => source.Document.Id).ToArray());
+        }
+        finally
+        {
+            await db.Database.CloseConnectionAsync();
+        }
+    }
+
     [Fact]
     public async Task Search_DoesNotLetCountryNameDominateQuestion()
     {

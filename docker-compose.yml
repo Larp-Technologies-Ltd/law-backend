@@ -9,7 +9,7 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_URLS: http://+:8080
-      ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=law;Username=law;Password=law
+      ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=law;Username=law;Password=law;Maximum Pool Size=60
       AI__Provider: ${AI__Provider:-stub}
       AI__DefaultModel: ${AI__DefaultModel:-stub}
       AI__Nvidia__ApiKey: ${AI__Nvidia__ApiKey:-}
