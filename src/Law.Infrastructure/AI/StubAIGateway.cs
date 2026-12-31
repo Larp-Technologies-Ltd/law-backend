@@ -16,7 +16,7 @@ public sealed class StubAIGateway : IAIGateway
         cancellationToken.ThrowIfCancellationRequested();
 
         var citations = sources.Select(source => source.TryCreateCitation(source.Excerpt)
-            ?? throw new InvalidDataException("AI вернул некорректный ответ с источниками.")).ToArray();
+            ?? throw GroundedAnswerVerifier.InvalidAnswer()).ToArray();
 
         var titles = string.Join("; ", sources.Select(source => source.Document.Title.Value));
         var text = request.InterfaceLanguage switch

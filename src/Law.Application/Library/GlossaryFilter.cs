@@ -8,24 +8,20 @@ public sealed record GlossaryFilter
     public CountryCode Country { get; }
     public string Language { get; }
 
-    public GlossaryFilter(string? country, string? language)
+    private GlossaryFilter(CountryCode country, string language)
     {
-        try
-        {
-            Country = CountryCode.Create(country ?? string.Empty);
-        }
-        catch (ArgumentException exception)
-        {
-            throw new RequestValidationException("country", exception.Message);
-        }
+        Country = country;
+        Language = language;
+    }
 
-        try
-        {
-            Language = LanguageCode.Normalize(language);
-        }
-        catch (ArgumentException exception)
-        {
-            throw new RequestValidationException("language", exception.Message);
-        }
+    public static ValidationFailure? TryCreate(string? country, string? language, out GlossaryFilter? filter)
+    {
+        filter = null;
+        if (CountryCode.TryCreate(country) is not { } code)
+            return new("country", ValidationError.CountryCode);
+        if (LanguageCode.TryNormalize(language) is not { } lang)
+            return new("language", ValidationError.LanguageCode);
+        filter = new GlossaryFilter(code, lang);
+        return null;
     }
 }

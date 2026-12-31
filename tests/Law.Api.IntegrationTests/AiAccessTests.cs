@@ -17,7 +17,7 @@ public sealed class AiAccessTests(LawApiFixture fixture) : IClassFixture<LawApiF
         var connection = scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.GetConnectionString()!;
         using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
-            builder.UseEnvironment("Testing");
+            builder.UseEnvironment("Production");
             builder.UseSetting("ConnectionStrings:DefaultConnection", connection);
             builder.UseSetting("Database:AutoMigrate", "false");
             builder.UseSetting("AI:Provider", "stub");
@@ -26,8 +26,9 @@ public sealed class AiAccessTests(LawApiFixture fixture) : IClassFixture<LawApiF
         using var client = factory.CreateClient();
         var request = new { messages = new[] { new { role = "user", content = "nonexistentword" } } };
 
-        Assert.Equal(HttpStatusCode.Unauthorized,
-            (await client.PostAsJsonAsync("/api/ai/ask", request)).StatusCode);
+        for (var i = 0; i < 11; i++)
+            Assert.Equal(HttpStatusCode.Unauthorized,
+                (await client.PostAsJsonAsync("/api/ai/ask", request)).StatusCode);
         client.DefaultRequestHeaders.Add("X-API-Key", "wrong");
         Assert.Equal(HttpStatusCode.Unauthorized,
             (await client.PostAsJsonAsync("/api/ai/ask", request)).StatusCode);

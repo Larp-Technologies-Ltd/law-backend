@@ -8,12 +8,11 @@ namespace Law.Api.Controllers;
 
 [ApiController]
 [Route("api/ai")]
-[ServiceFilter(typeof(AiAccessKeyFilter))]
+[RequireAiKey]
 [EnableRateLimiting("ai")]
-public sealed class AiController(AIService ai, TimeProvider clock, IConfiguration configuration) : ControllerBase
+public sealed class AiController(AIService ai, TimeProvider clock, IConfiguration configuration,
+    [FromKeyedServices("ai")] SemaphoreSlim concurrentRequests) : ControllerBase
 {
-    private static readonly SemaphoreSlim ConcurrentRequests = new(2);
-
     [HttpPost("ask", Name = "AskLawWithSources")]
     [ProducesResponseType<AiAskResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ApiError>(StatusCodes.Status400BadRequest)]
@@ -25,23 +24,25 @@ public sealed class AiController(AIService ai, TimeProvider clock, IConfiguratio
         [FromBody] AiAskRequest request,
         CancellationToken cancellationToken = default)
     {
-        if (!await ConcurrentRequests.WaitAsync(0, cancellationToken))
-            return StatusCode(429, new ApiError(Request.Preferred().Pick("Too many concurrent AI requests.",
+        var language = AIRequest.NormalizeInterfaceLanguage(request.InterfaceLanguage) ?? Request.Preferred();
+        Request.SetInterfaceLanguage(language);
+        if (request.TryToApplicationRequest(configuration["AI:DefaultModel"], language, out var aiRequest) is { } failure)
+            return BadRequest(failure.ToApiError(language));
+        if (!await concurrentRequests.WaitAsync(0, cancellationToken))
+            return StatusCode(429, new ApiError(language.Pick("Too many concurrent AI requests.",
                 "Забагато одночасних AI-запитів.", "Слишком много одновременных AI-запросов."), 429));
         try
         {
-            var headerLanguage = Request.Preferred();
-            var aiRequest = request.ToApplicationRequest(configuration["AI:DefaultModel"], headerLanguage);
-            var result = await ai.AskAsync(aiRequest, cancellationToken);
+            var result = await ai.AskAsync(aiRequest!, cancellationToken);
 
             if (result is null)
-                return NotFound(new ApiError(AiResponseMapper.NoDocuments(aiRequest.InterfaceLanguage), 404));
+                return NotFound(new ApiError(AiResponseMapper.NoDocuments(language), 404));
 
-            return Ok(AiResponseMapper.Map(result, aiRequest, clock.GetUtcNow()));
+            return Ok(AiResponseMapper.Map(result, aiRequest!, clock.GetUtcNow()));
         }
         finally
         {
-            ConcurrentRequests.Release();
+            concurrentRequests.Release();
         }
     }
 }

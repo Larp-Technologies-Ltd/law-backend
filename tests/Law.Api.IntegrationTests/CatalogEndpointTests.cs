@@ -108,7 +108,7 @@ public sealed class CatalogEndpointTests(LawApiFixture fixture) : IClassFixture<
         using var response = await fixture.Client.GetAsync($"/api/topics?country={Uri.EscapeDataString(country)}");
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal(new ApiError("Invalid field: country.", 400), await response.Content.ReadFromJsonAsync<ApiError>());
+        Assert.Equal(new ApiError("Country code must contain two Latin letters.", 400), await response.Content.ReadFromJsonAsync<ApiError>());
     }
 
     [Fact]
@@ -153,7 +153,7 @@ public sealed class CatalogEndpointTests(LawApiFixture fixture) : IClassFixture<
         string? language, string? acceptLanguage, string countryName, string topicName)
     {
         await fixture.ResetDatabaseAsync();
-        var ukraine = Country.Create("Украина", "UA", "Україна", "🇺🇦", "uk");
+        var ukraine = Country.Create("Украина", "UA");
         var topic = Topic.Create("Конституционное право");
         var document = LegalDocument.Create("Constitution", ukraine, topic, "Constitution", content: "Constitution text");
         await fixture.SeedAsync(db =>

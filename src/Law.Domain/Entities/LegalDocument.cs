@@ -89,16 +89,13 @@ public sealed class LegalDocument : BaseEntity
         DateOnly? effectiveFrom = null,
         DateOnly? effectiveTo = null)
     {
-        if (country is null)
-            throw new ArgumentNullException(nameof(country));
-
-        if (topic is null)
-            throw new ArgumentNullException(nameof(topic));
+        ArgumentNullException.ThrowIfNull(country);
+        ArgumentNullException.ThrowIfNull(topic);
 
         var cleanTitle = DocumentTitle.Create(title);
-        var cleanType = DomainText.Required(type, TypeMaxLength, "Тип документа", nameof(type));
-        var cleanDescription = DomainText.Optional(description, DescriptionMaxLength, "Описание документа", nameof(description));
-        var cleanContent = DomainText.Optional(content, ContentMaxLength, "Содержимое документа", nameof(content));
+        var cleanType = DomainText.Required(type, TypeMaxLength, "Type", nameof(type));
+        var cleanDescription = DomainText.Optional(description, DescriptionMaxLength, "Description", nameof(description));
+        var cleanContent = DomainText.Optional(content, ContentMaxLength, "Content", nameof(content));
 
         ValidateDates(effectiveFrom, effectiveTo);
 
@@ -123,8 +120,7 @@ public sealed class LegalDocument : BaseEntity
 
     public void ChangeCountry(Country country)
     {
-        if (country is null)
-            throw new ArgumentNullException(nameof(country));
+        ArgumentNullException.ThrowIfNull(country);
 
         Country = country;
         CountryId = country.Id;
@@ -132,8 +128,7 @@ public sealed class LegalDocument : BaseEntity
 
     public void ChangeTopic(Topic topic)
     {
-        if (topic is null)
-            throw new ArgumentNullException(nameof(topic));
+        ArgumentNullException.ThrowIfNull(topic);
 
         Topic = topic;
         TopicId = topic.Id;
@@ -141,20 +136,20 @@ public sealed class LegalDocument : BaseEntity
 
     public void ChangeType(string type)
     {
-        Type = DomainText.Required(type, TypeMaxLength, "Тип документа", nameof(type));
+        Type = DomainText.Required(type, TypeMaxLength, "Type", nameof(type));
     }
 
     public void ChangeDescription(string? description)
     {
-        Description = DomainText.Optional(description, DescriptionMaxLength, "Описание документа", nameof(description));
+        Description = DomainText.Optional(description, DescriptionMaxLength, "Description", nameof(description));
     }
 
     public void ChangeContent(string? content)
     {
         if (ActId.HasValue)
-            throw new InvalidOperationException("Текст сохранённой редакции нельзя изменить: импортируйте новую редакцию.");
+            throw new InvalidOperationException("The content of a saved revision cannot be changed; import a new revision.");
 
-        Content = DomainText.Optional(content, ContentMaxLength, "Содержимое документа", nameof(content));
+        Content = DomainText.Optional(content, ContentMaxLength, "Content", nameof(content));
     }
 
     public void ChangeDates(DateOnly? adoptedAt, DateOnly? effectiveFrom, DateOnly? effectiveTo)
@@ -168,8 +163,7 @@ public sealed class LegalDocument : BaseEntity
 
     public void AddLawSource(LawSource source)
     {
-        if (source is null)
-            throw new ArgumentNullException(nameof(source));
+        ArgumentNullException.ThrowIfNull(source);
 
         if (_lawSources.Any(item => item.Id == source.Id))
             return;
@@ -179,8 +173,7 @@ public sealed class LegalDocument : BaseEntity
 
     public void RemoveLawSource(LawSource source)
     {
-        if (source is null)
-            throw new ArgumentNullException(nameof(source));
+        ArgumentNullException.ThrowIfNull(source);
 
         _lawSources.RemoveAll(item => item.Id == source.Id);
     }
@@ -188,6 +181,6 @@ public sealed class LegalDocument : BaseEntity
     private static void ValidateDates(DateOnly? effectiveFrom, DateOnly? effectiveTo)
     {
         if (effectiveFrom.HasValue && effectiveTo.HasValue && effectiveTo.Value < effectiveFrom.Value)
-            throw new ArgumentException("Дата окончания действия не может быть раньше даты начала действия.", nameof(effectiveTo));
+            throw new ArgumentException("The effective end date cannot be earlier than the effective start date.", nameof(effectiveTo));
     }
 }

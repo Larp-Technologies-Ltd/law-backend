@@ -16,10 +16,10 @@ public sealed record DocumentTitle
         var normalized = title?.Trim();
 
         if (string.IsNullOrWhiteSpace(normalized))
-            throw new ArgumentException("Заголовок документа не может быть пустым.", nameof(title));
+            throw new ArgumentException("Title cannot be empty.", nameof(title));
 
         if (normalized.Length > MaxLength)
-            throw new ArgumentException($"Заголовок документа не должен превышать {MaxLength} символов.", nameof(title));
+            throw new ArgumentException($"Title must not exceed {MaxLength} characters.", nameof(title));
 
         return new DocumentTitle(normalized);
     }

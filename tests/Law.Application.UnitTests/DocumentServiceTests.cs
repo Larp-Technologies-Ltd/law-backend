@@ -11,16 +11,11 @@ public sealed class DocumentServiceTests
     [InlineData(null, 1, 101, "pageSize")]
     [InlineData(null, 21474838, 100, "page")]
     [InlineData("INVALID", 1, 20, "country")]
-    public async Task InvalidRequest_IsRejectedBeforeReading(string? country, int page, int pageSize, string field)
+    public void InvalidRequest_IsRejectedBeforeReading(string? country, int page, int pageSize, string field)
     {
-        var reader = new FakeDocumentReader();
-        var service = new DocumentService(reader);
-
-        var error = await Assert.ThrowsAsync<RequestValidationException>(
-            () => service.GetDocumentsAsync(country, null, page, pageSize));
-
+        var error = Pagination.TryCreate(page, pageSize, out _) ?? DocumentFilter.TryCreate(country, null, out _);
+        Assert.NotNull(error);
         Assert.Equal(field, error.Field);
-        Assert.Equal(0, reader.Calls);
     }
 
     [Fact]
@@ -31,7 +26,8 @@ public sealed class DocumentServiceTests
         var topic = Guid.NewGuid();
         using var cancellation = new CancellationTokenSource();
 
-        var result = await service.GetDocumentsAsync(" ru ", topic, 2, 10, cancellation.Token);
+        Assert.Null(Pagination.TryCreate(2, 10, out var pagination));
+        var result = await service.GetDocumentsAsync(DocumentFilter.Create(" ru ", topic), pagination!, cancellation.Token);
 
         Assert.Equal("RU", reader.Filter!.Country!.Value);
         Assert.Equal(topic, reader.Filter.TopicId);
@@ -44,7 +40,8 @@ public sealed class DocumentServiceTests
     [Fact]
     public void Pagination_AcceptsLargestSupportedOffset()
     {
-        var pagination = new Pagination(int.MaxValue, 1);
+        Assert.Null(Pagination.TryCreate(int.MaxValue, 1, out var pagination));
+        Assert.NotNull(pagination);
         Assert.Equal(int.MaxValue - 1, pagination.Offset);
     }
 

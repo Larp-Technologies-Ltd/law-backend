@@ -1,4 +1,5 @@
 using Law.Application.Library;
+using Law.Api.Contracts;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Law.Api.Controllers;
@@ -23,7 +24,13 @@ public sealed class GlossaryController(GlossaryService glossary) : ControllerBas
         [FromQuery] int pageSize = Pagination.DefaultPageSize,
         CancellationToken cancellationToken = default)
     {
-        return Ok(await glossary.GetTermsAsync(country, language, q, page, pageSize, cancellationToken));
+        var search = q?.Trim();
+        if (GlossaryFilter.TryCreate(country, language, out var filter) is { } invalidScope)
+            return BadRequest(invalidScope.ToApiError(Request.Preferred()));
+        if ((Pagination.TryCreate(page, pageSize, out var pagination)
+             ?? GlossaryService.ValidateSearch(search)) is { } error)
+            return BadRequest(error.ToApiError(Request.Preferred()));
+        return Ok(await glossary.GetTermsAsync(filter!, search, pagination!, cancellationToken));
     }
 
     [HttpGet("{id:guid}", Name = "GetLegalGlossaryTerm")]
@@ -33,7 +40,9 @@ public sealed class GlossaryController(GlossaryService glossary) : ControllerBas
         [FromQuery] string? language,
         CancellationToken cancellationToken = default)
     {
-        var term = await glossary.GetTermByIdAsync(id, country, language, cancellationToken);
+        if (GlossaryFilter.TryCreate(country, language, out var filter) is { } error)
+            return BadRequest(error.ToApiError(Request.Preferred()));
+        var term = await glossary.GetTermByIdAsync(id, filter!, cancellationToken);
         return term is null ? NotFound() : Ok(term);
     }
 }

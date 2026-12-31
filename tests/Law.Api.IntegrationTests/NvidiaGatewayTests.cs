@@ -67,6 +67,23 @@ public sealed class NvidiaGatewayTests
     }
 
     [Fact]
+    public async Task Generate_DistinguishesProviderTimeoutFromCallerCancellation()
+    {
+        using var client = new HttpClient(new TimeoutHandler()) { BaseAddress = new Uri("https://example.com/") };
+        var gateway = new NvidiaAIGateway(client, "test-key");
+        var request = AIRequest.Create([new AIMessage("user", "Q")]);
+        await Assert.ThrowsAsync<HttpRequestException>(() => gateway.GenerateAsync(request, []));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            gateway.GenerateAsync(request, [], new CancellationToken(true)));
+    }
+
+    private sealed class TimeoutHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            => Task.FromException<HttpResponseMessage>(new TaskCanceledException("Timeout", new TimeoutException()));
+    }
+
+    [Fact]
     public async Task Generate_RejectsProviderErrorWithoutLeakingBody()
     {
         var handler = new RecordingHandler(HttpStatusCode.Unauthorized, "sensitive provider response");

@@ -34,19 +34,13 @@ public sealed class Country : BaseEntity
     public static Country Create(string name, string code, string? nativeName = null,
         string? flag = null, string? officialLanguage = null)
     {
-        var cleanName = name?.Trim();
-
-        if (string.IsNullOrWhiteSpace(cleanName))
-            throw new ArgumentException("Название страны не может быть пустым.", nameof(name));
-
-        if (cleanName.Length > NameMaxLength)
-            throw new ArgumentException($"Название страны не должно превышать {NameMaxLength} символов.", nameof(name));
+        var cleanName = DomainText.Required(name, NameMaxLength, "Name", nameof(name));
 
         var countryCode = CountryCode.Create(code);
 
         return new Country(Guid.NewGuid(), DateTimeOffset.UtcNow, cleanName, countryCode,
-            DomainText.Optional(nativeName, NameMaxLength, "Название на родном языке", nameof(nativeName)),
-            DomainText.Optional(flag, FlagMaxLength, "Флаг", nameof(flag)),
-            DomainText.Optional(officialLanguage, NameMaxLength, "Официальный язык", nameof(officialLanguage)));
+            DomainText.Optional(nativeName, NameMaxLength, "NativeName", nameof(nativeName)),
+            DomainText.Optional(flag, FlagMaxLength, "Flag", nameof(flag)),
+            DomainText.Optional(officialLanguage, NameMaxLength, "OfficialLanguage", nameof(officialLanguage)));
     }
 }

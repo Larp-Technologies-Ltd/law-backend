@@ -4,40 +4,63 @@ using Law.Application.Validation;
 
 namespace Law.Api.Contracts;
 
-internal static class InterfaceLanguage
+public static class InterfaceLanguage
 {
-    public static string Preferred(this HttpRequest request) =>
-        request.GetTypedHeaders().AcceptLanguage
+    public static void SetInterfaceLanguage(this HttpRequest request, string language) =>
+        request.HttpContext.Items[typeof(InterfaceLanguage)] = language;
+
+    public static string Preferred(this HttpRequest request)
+    {
+        if (request.HttpContext.Items[typeof(InterfaceLanguage)] is string selected)
+            return selected;
+        if (request.Path.StartsWithSegments("/api/countries") || request.Path.StartsWithSegments("/api/topics")
+            || request.Path.StartsWithSegments("/api/documents") || request.Path.StartsWithSegments("/api/articles"))
+        {
+            var values = request.Query["language"];
+            var language = values.Count == 1 ? values[0]?.Trim().ToLowerInvariant() : null;
+            if (language is "en" or "uk" or "ru")
+                return language;
+        }
+        return request.GetTypedHeaders().AcceptLanguage
             .Where(tag => (tag.Quality ?? 1) > 0)
             .OrderByDescending(tag => tag.Quality ?? 1)
             .Select(tag => AIRequest.NormalizeInterfaceLanguage(tag.Value.Value))
             .FirstOrDefault(code => code is not null) ?? "en";
+    }
 
-    public static string SelectLanguage(this HttpRequest request, string? language)
+    public static ValidationFailure? SelectLanguage(this HttpRequest request, string? language, out string code)
     {
-        if (!request.Query.ContainsKey("language"))
-            return request.Preferred();
-        var code = language?.Trim().ToLowerInvariant();
-        if (code is not ("en" or "uk" or "ru") || request.Query["language"].Count != 1)
-            throw new RequestValidationException("language", "Supported languages: en, uk, ru.");
-        return code;
+        var selected = language?.Trim().ToLowerInvariant();
+        if (selected is "en" or "uk" or "ru" && request.Query["language"].Count == 1)
+        {
+            code = selected;
+            return null;
+        }
+        code = request.Preferred();
+        return request.Query.ContainsKey("language") ? new("language", ValidationError.SupportedLanguage) : null;
     }
 
     public static string Pick(this string code, string en, string uk, string ru) =>
         code switch { "uk" => uk, "ru" => ru, _ => en };
 
-    public static CountryDto Localize(this CountryDto country, string code) => country with
+    public static CountryDto Localize(this CountryDto country, string code)
     {
-        Name = country.Code switch
+        return country.Code switch
         {
-            "UA" => code.Pick("Ukraine", "Україна", "Украина"),
-            "US" => code.Pick("United States", "США", "США"),
-            "PL" => code.Pick("Poland", "Польща", "Польша"),
-            "NO" => code.Pick("Norway", "Норвегія", "Норвегия"),
-            "RU" => code.Pick("Russia", "Росія", "Россия"),
-            _ => country.Name
-        }
-    };
+            "UA" => Display(code.Pick("Ukraine", "Україна", "Украина"), "Україна", "🇺🇦", "uk"),
+            "US" => Display(code.Pick("United States", "США", "США"), "United States", "🇺🇸", "en"),
+            "PL" => Display(code.Pick("Poland", "Польща", "Польша"), "Polska", "🇵🇱", "pl"),
+            "NO" => Display(code.Pick("Norway", "Норвегія", "Норвегия"), "Norge", "🇳🇴", "no"),
+            "RU" => country with { Name = code.Pick("Russia", "Росія", "Россия") },
+            _ => country
+        };
+
+        CountryDto Display(string name, string nativeName, string flag, string language) => country with
+        {
+            Name = name, NativeName = country.NativeName ?? nativeName,
+            Flag = country.Flag ?? flag, OfficialLanguage = country.OfficialLanguage ?? language
+        };
+    }
 
     public static TopicDto Localize(this TopicDto topic, string code) => topic with
     {

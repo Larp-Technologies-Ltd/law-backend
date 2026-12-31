@@ -61,10 +61,10 @@ public sealed class LawSource : BaseEntity
         string? title = null,
         string? publisher = null)
     {
-        var cleanName = DomainText.Required(name, NameMaxLength, "Название источника", nameof(name));
+        var cleanName = DomainText.Required(name, NameMaxLength, "Name", nameof(name));
         var cleanUrl = NormalizeUrl(url);
-        var cleanType = DomainText.Required(type, TypeMaxLength, "Тип источника", nameof(type));
-        var cleanDescription = DomainText.Optional(description, DescriptionMaxLength, "Описание источника", nameof(description));
+        var cleanType = DomainText.Required(type, TypeMaxLength, "Type", nameof(type));
+        var cleanDescription = DomainText.Optional(description, DescriptionMaxLength, "Description", nameof(description));
 
         return new LawSource(
             Guid.NewGuid(),
@@ -74,19 +74,19 @@ public sealed class LawSource : BaseEntity
             cleanType,
             publishedAt,
             cleanDescription,
-            title is null ? cleanName : DomainText.Required(title, TitleMaxLength, "Заголовок источника", nameof(title)),
-            DomainText.Optional(publisher, PublisherMaxLength, "Издатель", nameof(publisher)));
+            title is null ? cleanName : DomainText.Required(title, TitleMaxLength, "Title", nameof(title)),
+            DomainText.Optional(publisher, PublisherMaxLength, "Publisher", nameof(publisher)));
     }
 
     public void ChangeTitle(string title) =>
-        Title = DomainText.Required(title, TitleMaxLength, "Заголовок источника", nameof(title));
+        Title = DomainText.Required(title, TitleMaxLength, "Title", nameof(title));
 
     public void ChangePublisher(string? publisher) =>
-        Publisher = DomainText.Optional(publisher, PublisherMaxLength, "Издатель", nameof(publisher));
+        Publisher = DomainText.Optional(publisher, PublisherMaxLength, "Publisher", nameof(publisher));
 
     public void Rename(string name)
     {
-        Name = DomainText.Required(name, NameMaxLength, "Название источника", nameof(name));
+        Name = DomainText.Required(name, NameMaxLength, "Name", nameof(name));
     }
 
     public void ChangeUrl(string url)
@@ -96,7 +96,7 @@ public sealed class LawSource : BaseEntity
 
     public void ChangeType(string type)
     {
-        Type = DomainText.Required(type, TypeMaxLength, "Тип источника", nameof(type));
+        Type = DomainText.Required(type, TypeMaxLength, "Type", nameof(type));
     }
 
     public void ChangePublishedAt(DateOnly? publishedAt)
@@ -106,7 +106,7 @@ public sealed class LawSource : BaseEntity
 
     public void ChangeDescription(string? description)
     {
-        Description = DomainText.Optional(description, DescriptionMaxLength, "Описание источника", nameof(description));
+        Description = DomainText.Optional(description, DescriptionMaxLength, "Description", nameof(description));
     }
 
     private static string NormalizeUrl(string? url)
@@ -114,14 +114,14 @@ public sealed class LawSource : BaseEntity
         var cleanUrl = url?.Trim();
 
         if (string.IsNullOrWhiteSpace(cleanUrl))
-            throw new ArgumentException("Ссылка на источник не может быть пустой.", nameof(url));
+            throw new ArgumentException("Url cannot be empty.", nameof(url));
 
         if (cleanUrl.Length > UrlMaxLength)
-            throw new ArgumentException($"Ссылка на источник не должна превышать {UrlMaxLength} символов.", nameof(url));
+            throw new ArgumentException($"Url must not exceed {UrlMaxLength} characters.", nameof(url));
 
         if (!Uri.TryCreate(cleanUrl, UriKind.Absolute, out var uri)
             || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
-            throw new ArgumentException("Ссылка на источник должна быть абсолютным HTTP или HTTPS адресом.", nameof(url));
+            throw new ArgumentException("Url must be an absolute HTTP or HTTPS address.", nameof(url));
 
         return cleanUrl;
     }

@@ -15,16 +15,17 @@ public sealed record DocumentFilter
     }
 
     public static DocumentFilter Create(string? country, Guid? topicId)
+        => TryCreate(country, topicId, out var filter) is { } error ? throw error.ToException() : filter!;
+
+    public static ValidationFailure? TryCreate(string? country, Guid? topicId, out DocumentFilter? filter)
     {
-        try
+        var code = CountryCode.TryCreate(country);
+        if (code is null && !string.IsNullOrWhiteSpace(country))
         {
-            return new DocumentFilter(
-                string.IsNullOrWhiteSpace(country) ? null : CountryCode.Create(country),
-                topicId);
+            filter = null;
+            return new("country", ValidationError.CountryCode);
         }
-        catch (ArgumentException exception)
-        {
-            throw new RequestValidationException("country", exception.Message);
-        }
+        filter = new DocumentFilter(code, topicId);
+        return null;
     }
 }

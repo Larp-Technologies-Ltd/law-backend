@@ -12,20 +12,24 @@ public sealed record Pagination
     public int PageSize { get; }
     public int Offset { get; }
 
-    public Pagination(int page, int pageSize)
+    public static ValidationFailure? TryCreate(int page, int pageSize, out Pagination? pagination)
     {
+        pagination = null;
         if (page < 1)
-            throw new RequestValidationException("page", "Номер страницы должен быть не меньше 1.");
-
-        if (pageSize < 1 || pageSize > MaxPageSize)
-            throw new RequestValidationException("pageSize", $"Размер страницы должен быть от 1 до {MaxPageSize}.");
-
+            return new("page", ValidationError.PageMinimum);
+        if (pageSize is < 1 or > MaxPageSize)
+            return new("pageSize", ValidationError.PageSize, MaxPageSize);
         var offset = ((long)page - 1) * pageSize;
         if (offset > int.MaxValue)
-            throw new RequestValidationException("page", "Номер страницы слишком велик.");
+            return new("page", ValidationError.PageMaximum);
+        pagination = new Pagination(page, pageSize, (int)offset);
+        return null;
+    }
 
+    private Pagination(int page, int pageSize, int offset)
+    {
         Page = page;
         PageSize = pageSize;
-        Offset = (int)offset;
+        Offset = offset;
     }
 }

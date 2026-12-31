@@ -82,10 +82,10 @@ public static class GroundedAnswerVerifier
         }
         catch (JsonException exception)
         {
-            throw new InvalidDataException("AI вернул некорректный ответ с источниками.", exception);
+            throw InvalidAnswer(exception);
         }
     }
 
-    private static InvalidDataException InvalidAnswer() =>
-        new("AI вернул некорректный ответ с источниками.");
+    public static InvalidDataException InvalidAnswer(Exception? innerException = null) =>
+        new("AI returned an invalid answer with sources.", innerException);
 }

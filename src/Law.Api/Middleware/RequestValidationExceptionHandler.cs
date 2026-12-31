@@ -12,8 +12,8 @@ public sealed class RequestValidationExceptionHandler : IExceptionHandler
         var code = httpContext.Request.Preferred();
         var (status, message) = exception switch
         {
-            RequestValidationException validation => (400, code.Pick(
-                $"Invalid field: {validation.Field}.", $"Некоректне поле: {validation.Field}.", validation.Message)),
+            RequestValidationException validation => (400,
+                new ValidationFailure(validation.Field, validation.Error, validation.Limit).ToApiError(code).Message),
             ArgumentException => (400, code.Pick("Invalid request.", "Некоректний запит.", "Некорректный запрос.")),
             HttpRequestException => (502, code.Pick("AI provider error.", "Помилка AI-провайдера.", "Ошибка внешнего AI-провайдера.")),
             _ => (0, "")

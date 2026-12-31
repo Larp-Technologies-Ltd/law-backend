@@ -1,4 +1,5 @@
 using Law.Domain.Entities;
+using Law.Domain.Validation;
 
 namespace Law.Domain.ValueObjects;
 
@@ -16,21 +17,17 @@ public sealed record LegalAnswer
 
     public static LegalAnswer Create(string text, IEnumerable<SourceCitation> citations)
     {
-        var cleanText = text?.Trim();
+        var cleanText = DomainText.Required(text, int.MaxValue, "Text", nameof(text));
 
-        if (string.IsNullOrWhiteSpace(cleanText))
-            throw new ArgumentException("Текст ответа не может быть пустым.", nameof(text));
-
-        if (citations is null)
-            throw new ArgumentNullException(nameof(citations));
+        ArgumentNullException.ThrowIfNull(citations);
 
         var snapshot = citations.ToArray();
 
         if (snapshot.Length == 0)
-            throw new ArgumentException("Ответ должен содержать хотя бы одну ссылку на источник.", nameof(citations));
+            throw new ArgumentException("The answer must contain at least one source citation.", nameof(citations));
 
         if (snapshot.Any(citation => citation is null))
-            throw new ArgumentException("Список ссылок не должен содержать null-элементы.", nameof(citations));
+            throw new ArgumentException("The citation list must not contain null elements.", nameof(citations));
 
         return new LegalAnswer(cleanText, Array.AsReadOnly(snapshot));
     }

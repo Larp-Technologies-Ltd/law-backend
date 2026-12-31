@@ -33,12 +33,22 @@ public sealed record AIRequest
         Guid? topic = null,
         string? model = null,
         string? interfaceLanguage = null)
-    {
-        if (messages is null || messages.Count == 0)
-            throw new RequestValidationException("messages", "Список сообщений не может быть пустым.");
+        => TryCreate(messages, country, topic, model, interfaceLanguage, out var request) is { } failure
+            ? throw failure.ToException() : request!;
 
+    public static ValidationFailure? TryCreate(
+        IReadOnlyList<AIMessage?>? messages,
+        string? country,
+        Guid? topic,
+        string? model,
+        string? interfaceLanguage,
+        out AIRequest? request)
+    {
+        request = null;
+        if (messages is not { Count: > 0 })
+            return new("messages", ValidationError.MessagesRequired);
         if (messages.Count > MaxMessages)
-            throw new RequestValidationException("messages", $"Список сообщений не должен содержать больше {MaxMessages} элементов.");
+            return new("messages", ValidationError.MessageCount, MaxMessages);
 
         var normalized = new AIMessage[messages.Count];
         var totalContentLength = 0;
@@ -46,37 +56,38 @@ public sealed record AIRequest
         {
             var message = messages[index];
             if (message is null)
-                throw new RequestValidationException("messages", "Список сообщений не должен содержать null-элементы.");
+                return new("messages", ValidationError.NullMessage);
 
             var role = message.Role?.Trim().ToLowerInvariant();
             if (role is not ("system" or "user" or "assistant" or "tool" or "developer"))
-                throw new RequestValidationException("messages", "Роль сообщения должна быть одной из: system, user, assistant, tool, developer.");
-
+                return new("messages", ValidationError.Role);
             if (string.IsNullOrWhiteSpace(message.Content))
-                throw new RequestValidationException("messages", "Содержимое сообщения не может быть пустым.");
-
+                return new("messages", ValidationError.ContentRequired);
             if (message.Content.Length > MaxMessageContentLength)
-                throw new RequestValidationException("messages", $"Содержимое сообщения не должно превышать {MaxMessageContentLength} символов.");
+                return new("messages", ValidationError.ContentLength, MaxMessageContentLength);
 
             totalContentLength += message.Content.Length;
             if (totalContentLength > MaxTotalContentLength)
-                throw new RequestValidationException("messages", $"Общий размер сообщений не должен превышать {MaxTotalContentLength} символов.");
+                return new("messages", ValidationError.TotalLength, MaxTotalContentLength);
 
             normalized[index] = new AIMessage(role, message.Content);
         }
 
         if (!normalized.Any(message => message.Role == "user"))
-            throw new RequestValidationException("messages", "В запросе должно быть сообщение пользователя (role = user).");
+            return new("messages", ValidationError.UserRequired);
 
         var normalizedModel = string.IsNullOrWhiteSpace(model) ? DefaultModel : model.Trim();
         if (normalizedModel.Length > MaxModelLength)
-            throw new RequestValidationException("model", $"Название модели не должно превышать {MaxModelLength} символов.");
+            return new("model", ValidationError.ModelLength, MaxModelLength);
 
         var language = NormalizeInterfaceLanguage(interfaceLanguage);
         if (interfaceLanguage is not null && language is null)
-            throw new RequestValidationException("interfaceLanguage", "Поддерживаемые языки интерфейса: uk, ru, en.");
+            return new("interfaceLanguage", ValidationError.SupportedLanguage);
 
-        return new AIRequest(Array.AsReadOnly(normalized), DocumentFilter.Create(country, topic), normalizedModel, language ?? "en");
+        if (DocumentFilter.TryCreate(country, topic, out var filter) is { } failure)
+            return failure;
+        request = new AIRequest(Array.AsReadOnly(normalized), filter!, normalizedModel, language ?? "en");
+        return null;
     }
 
     public static string? NormalizeInterfaceLanguage(string? value)

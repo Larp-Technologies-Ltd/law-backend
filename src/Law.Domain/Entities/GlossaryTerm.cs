@@ -1,4 +1,5 @@
 using Law.Domain.ValueObjects;
+using Law.Domain.Validation;
 
 namespace Law.Domain.Entities;
 
@@ -72,27 +73,11 @@ public sealed class GlossaryTerm : BaseEntity
 
     private static string NormalizeTerm(string? term)
     {
-        var cleanTerm = term?.Trim();
-
-        if (string.IsNullOrWhiteSpace(cleanTerm))
-            throw new ArgumentException("Термин не может быть пустым.", nameof(term));
-
-        if (cleanTerm.Length > TermMaxLength)
-            throw new ArgumentException($"Термин не должен превышать {TermMaxLength} символов.", nameof(term));
-
-        return cleanTerm;
+        return DomainText.Required(term, TermMaxLength, "Term", nameof(term));
     }
 
     private static string NormalizeDefinition(string? definition)
     {
-        var cleanDefinition = definition?.Trim();
-
-        if (string.IsNullOrWhiteSpace(cleanDefinition))
-            throw new ArgumentException("Определение не может быть пустым.", nameof(definition));
-
-        if (cleanDefinition.Length > DefinitionMaxLength)
-            throw new ArgumentException($"Определение не должно превышать {DefinitionMaxLength} символов.", nameof(definition));
-
-        return cleanDefinition;
+        return DomainText.Required(definition, DefinitionMaxLength, "Definition", nameof(definition));
     }
 }

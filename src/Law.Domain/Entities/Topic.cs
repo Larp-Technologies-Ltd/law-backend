@@ -1,3 +1,5 @@
+using Law.Domain.Validation;
+
 namespace Law.Domain.Entities;
 
 public sealed class Topic : BaseEntity
@@ -38,27 +40,11 @@ public sealed class Topic : BaseEntity
 
     private static string NormalizeName(string? name)
     {
-        var cleanName = name?.Trim();
-
-        if (string.IsNullOrWhiteSpace(cleanName))
-            throw new ArgumentException("Название темы не может быть пустым.", nameof(name));
-
-        if (cleanName.Length > NameMaxLength)
-            throw new ArgumentException($"Название темы не должно превышать {NameMaxLength} символов.", nameof(name));
-
-        return cleanName;
+        return DomainText.Required(name, NameMaxLength, "Name", nameof(name));
     }
 
     private static string? NormalizeDescription(string? description)
     {
-        var cleanDescription = description?.Trim();
-
-        if (string.IsNullOrWhiteSpace(cleanDescription))
-            return null;
-
-        if (cleanDescription.Length > DescriptionMaxLength)
-            throw new ArgumentException($"Описание темы не должно превышать {DescriptionMaxLength} символов.", nameof(description));
-
-        return cleanDescription;
+        return DomainText.Optional(description, DescriptionMaxLength, "Description", nameof(description));
     }
 }

@@ -1,3 +1,5 @@
+using Law.Domain.Validation;
+
 namespace Law.Domain.Entities;
 
 public sealed class Article : BaseEntity
@@ -26,9 +28,9 @@ public sealed class Article : BaseEntity
         string slug, string language, string title, string summary, string body, string sourceUrl, string sourceReference)
     {
         if (!IsValidSlug(slug))
-            throw new ArgumentException($"Slug должен содержать от 1 до {SlugMaxLength} строчных латинских букв, цифр и одиночных дефисов между сегментами.", nameof(slug));
+            throw new ArgumentException($"Slug must contain 1 to {SlugMaxLength} lowercase Latin letters, digits, and single hyphens between segments.", nameof(slug));
         if (!IsSupportedLanguage(language))
-            throw new ArgumentException("Допустимые языки статьи: uk, ru, en.", nameof(language));
+            throw new ArgumentException("Supported article languages are: uk, ru, en.", nameof(language));
 
         return new Article(Guid.NewGuid(), DateTimeOffset.UtcNow)
         {
@@ -65,13 +67,8 @@ public sealed class Article : BaseEntity
 
     private static string RequireText(string value, int maxLength, string parameterName)
     {
-        if (string.IsNullOrWhiteSpace(value))
-            throw new ArgumentException("Значение не может быть пустым.", parameterName);
-        if (value.Length > maxLength)
-            throw new ArgumentException($"Значение не должно превышать {maxLength} символов.", parameterName);
-        if (value.Contains('\0'))
-            throw new ArgumentException("Значение содержит нулевой символ.", parameterName);
-
-        return value;
+        if (value?.Contains('\0') == true)
+            throw new ArgumentException($"{parameterName} contains a null character.", parameterName);
+        return DomainText.Required(value, maxLength, "Value", parameterName, trim: false);
     }
 }

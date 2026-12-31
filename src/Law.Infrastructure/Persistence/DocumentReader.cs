@@ -48,6 +48,7 @@ public sealed class DocumentReader(AppDbContext context) : IDocumentReader
     {
         return context.LegalDocuments
             .AsNoTracking()
+            .AsSplitQuery()
             .Where(document => document.Id == id)
             .Select(document => new DocumentDetailsDto(
                 document.Id,
@@ -143,7 +144,7 @@ public sealed class DocumentReader(AppDbContext context) : IDocumentReader
             .ToArrayAsync(cancellationToken);
 
         var ids = matches.Select(match => match.DocumentId).ToArray();
-        var documents = await context.LegalDocuments.AsNoTracking()
+        var documents = await context.LegalDocuments.AsNoTracking().AsSplitQuery()
             .Include(document => document.LawSources)
             .Where(document => document.IsSelected && ids.Contains(document.Id))
             .ToDictionaryAsync(document => document.Id, cancellationToken);

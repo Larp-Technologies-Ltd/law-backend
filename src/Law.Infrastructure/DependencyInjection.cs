@@ -13,7 +13,7 @@ public static class DependencyInjection
         this IServiceCollection services, string connectionString, string aiProvider = "stub", string? nvidiaApiKey = null)
     {
         if (string.IsNullOrWhiteSpace(connectionString))
-            throw new ArgumentException("Строка подключения к базе данных не может быть пустой.", nameof(connectionString));
+            throw new ArgumentException("The database connection string cannot be empty.", nameof(connectionString));
 
         services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
         services.AddScoped<IDocumentReader, DocumentReader>();
@@ -28,7 +28,7 @@ public static class DependencyInjection
         else if (string.Equals(aiProvider, "nvidia", StringComparison.OrdinalIgnoreCase))
         {
             if (string.IsNullOrWhiteSpace(nvidiaApiKey))
-                throw new InvalidOperationException("Для NVIDIA необходимо настроить AI:Nvidia:ApiKey.");
+                throw new InvalidOperationException("AI:Nvidia:ApiKey must be configured for NVIDIA.");
 
             services.AddSingleton(new HttpClient
             {
@@ -40,7 +40,7 @@ public static class DependencyInjection
         }
         else
         {
-            throw new InvalidOperationException($"Неизвестный AI-провайдер: {aiProvider}.");
+            throw new InvalidOperationException($"Unknown AI provider: {aiProvider}.");
         }
 
         return services;

@@ -15,8 +15,11 @@ public sealed class ArticlesController(ArticleService articles) : ControllerBase
         [FromQuery] int pageSize = Pagination.DefaultPageSize,
         CancellationToken cancellationToken = default)
     {
-        return Ok(await articles.GetArticlesAsync(
-            Request.SelectLanguage(language), page, pageSize, cancellationToken));
+        if (Request.SelectLanguage(language, out var code) is { } invalidLanguage)
+            return BadRequest(invalidLanguage.ToApiError(code));
+        if (Pagination.TryCreate(page, pageSize, out var pagination) is { } error)
+            return BadRequest(error.ToApiError(code));
+        return Ok(await articles.GetArticlesAsync(code, pagination!, cancellationToken));
     }
 
     [HttpGet("{slug}", Name = "GetLawArticle")]
@@ -25,8 +28,9 @@ public sealed class ArticlesController(ArticleService articles) : ControllerBase
         [FromQuery] string? language = null,
         CancellationToken cancellationToken = default)
     {
-        var article = await articles.GetArticleBySlugAsync(
-            slug, Request.SelectLanguage(language), cancellationToken);
+        if ((Request.SelectLanguage(language, out var code) ?? ArticleService.ValidateSlug(slug)) is { } error)
+            return BadRequest(error.ToApiError(code));
+        var article = await articles.GetArticleBySlugAsync(slug, code, cancellationToken);
         return article is null ? NotFound() : Ok(article);
     }
 

@@ -44,9 +44,9 @@ public sealed class NvidiaAIGateway(HttpClient client, string apiKey) : IAIGatew
         using var httpRequest = new HttpRequestMessage(HttpMethod.Post, "chat/completions");
         httpRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
         httpRequest.Content = JsonContent.Create(new { model = request.Model, messages, max_tokens = 1024, stream = false });
-        using var response = await client.SendAsync(httpRequest, cancellationToken);
+        using var response = await SendAsync(httpRequest, cancellationToken);
         if (!response.IsSuccessStatusCode)
-            throw new HttpRequestException($"NVIDIA API вернул HTTP {(int)response.StatusCode}.", null, response.StatusCode);
+            throw new HttpRequestException($"NVIDIA API returned HTTP {(int)response.StatusCode}.", null, response.StatusCode);
 
         JsonDocument json;
         try
@@ -56,7 +56,7 @@ public sealed class NvidiaAIGateway(HttpClient client, string apiKey) : IAIGatew
         }
         catch (JsonException exception)
         {
-            throw new HttpRequestException("NVIDIA API вернул некорректный JSON.", exception);
+            throw new HttpRequestException("NVIDIA API returned invalid JSON.", exception);
         }
         using (json)
         {
@@ -74,7 +74,7 @@ public sealed class NvidiaAIGateway(HttpClient client, string apiKey) : IAIGatew
                 || content.ValueKind != JsonValueKind.String
                 || string.IsNullOrWhiteSpace(content.GetString())
                 || content.GetString()!.Length > 32768)
-                throw new HttpRequestException("NVIDIA API вернул пустой, обрезанный или некорректный ответ.");
+                throw new HttpRequestException("NVIDIA API returned an empty, truncated, or invalid response.");
 
             try
             {
@@ -84,8 +84,20 @@ public sealed class NvidiaAIGateway(HttpClient client, string apiKey) : IAIGatew
             }
             catch (InvalidDataException exception)
             {
-                throw new HttpRequestException("AI вернул непроверяемые ссылки на источники.", exception);
+                throw new HttpRequestException("AI returned unverifiable source references.", exception);
             }
+        }
+    }
+
+    private async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await client.SendAsync(request, cancellationToken);
+        }
+        catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested && ex.InnerException is TimeoutException)
+        {
+            throw new HttpRequestException("AI provider timed out.", ex);
         }
     }
 

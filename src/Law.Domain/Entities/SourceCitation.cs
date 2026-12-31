@@ -1,3 +1,5 @@
+using Law.Domain.Validation;
+
 namespace Law.Domain.Entities;
 
 public sealed class SourceCitation : BaseEntity
@@ -32,13 +34,12 @@ public sealed class SourceCitation : BaseEntity
     {
         var cleanExcerpt = NormalizeExcerpt(excerpt);
 
-        if (legalDocument is null)
-            throw new ArgumentNullException(nameof(legalDocument));
+        ArgumentNullException.ThrowIfNull(legalDocument);
 
         if (excerptStart is int start &&
             (legalDocument.Content is not { } content || start < 0 || start > content.Length - cleanExcerpt.Length ||
              !content.AsSpan(start, cleanExcerpt.Length).SequenceEqual(cleanExcerpt.AsSpan())))
-            throw new ArgumentException("Диапазон не соответствует цитате в содержимом документа.", nameof(excerptStart));
+            throw new ArgumentException("The range does not match the excerpt in the document content.", nameof(excerptStart));
 
         return new SourceCitation(Guid.NewGuid(), DateTimeOffset.UtcNow, cleanExcerpt, legalDocument, excerptStart);
     }
@@ -51,21 +52,12 @@ public sealed class SourceCitation : BaseEntity
 
     private static string NormalizeExcerpt(string? excerpt)
     {
-        var cleanExcerpt = excerpt?.Trim();
-
-        if (string.IsNullOrWhiteSpace(cleanExcerpt))
-            throw new ArgumentException("Цитата не может быть пустой.", nameof(excerpt));
-
-        if (cleanExcerpt.Length > ExcerptMaxLength)
-            throw new ArgumentException($"Цитата не должна превышать {ExcerptMaxLength} символов.", nameof(excerpt));
-
-        return cleanExcerpt;
+        return DomainText.Required(excerpt, ExcerptMaxLength, "Excerpt", nameof(excerpt));
     }
 
     public void ChangeLegalDocument(LegalDocument legalDocument)
     {
-        if (legalDocument is null)
-            throw new ArgumentNullException(nameof(legalDocument));
+        ArgumentNullException.ThrowIfNull(legalDocument);
 
         LegalDocument = legalDocument;
         LegalDocumentId = legalDocument.Id;

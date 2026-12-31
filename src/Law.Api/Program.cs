@@ -12,10 +12,10 @@ var builder = WebApplication.CreateBuilder(args);
 
 var accessKey = builder.Configuration["AI:AccessKey"];
 if (builder.Environment.IsProduction() && (string.IsNullOrWhiteSpace(accessKey) || accessKey.Length < 32))
-    throw new InvalidOperationException("Для production необходимо настроить AI:AccessKey длиной не менее 32 символов.");
+    throw new InvalidOperationException("Production requires AI:AccessKey with at least 32 characters.");
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
-    ?? throw new InvalidOperationException("Строка подключения ConnectionStrings:DefaultConnection не настроена.");
+    ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection is required.");
 
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(connectionString,
@@ -48,7 +48,7 @@ builder.Services.AddOpenApi(options =>
             {
                 Type = SecuritySchemeType.ApiKey,
                 In = ParameterLocation.Header,
-                Name = AiAccessKeyFilter.HeaderName,
+                Name = AiAccessKeyMiddleware.HeaderName,
                 Description = "Server-side key. Required in production; never identify a chat owner with this key."
             };
             ask.Security = [new OpenApiSecurityRequirement
@@ -59,7 +59,7 @@ builder.Services.AddOpenApi(options =>
         return Task.CompletedTask;
     });
 });
-builder.Services.AddScoped<AiAccessKeyFilter>();
+builder.Services.AddKeyedSingleton<SemaphoreSlim>("ai", (_, _) => new SemaphoreSlim(2, 2));
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -77,6 +77,7 @@ builder.Services.AddRateLimiter(options =>
 });
 builder.Services.Configure<ApiBehaviorOptions>(options =>
 {
+    options.SuppressMapClientErrors = true;
     options.InvalidModelStateResponseFactory = context =>
     {
         var message = context.HttpContext.Request.Preferred().Pick(
@@ -118,6 +119,7 @@ app.Use(async (context, next) =>
     await next();
 });
 app.UseCors("Frontend");
+app.UseMiddleware<AiAccessKeyMiddleware>();
 app.UseRateLimiter();
 app.UseStatusCodePages(async context =>
 {

@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using Law.Application.AIGateway;
 using Law.Application.Library;
+using Law.Application.Validation;
 
 namespace Law.Api.Contracts;
 
@@ -14,12 +15,14 @@ public sealed record AiAskRequest(
 {
     public string? InterfaceLanguage { get; init; }
 
-    public AIRequest ToApplicationRequest(string? defaultModel = null, string? headerLanguage = null) => AIRequest.Create(
-        Messages?.Select(message => message is null ? null : new AIMessage(message.Role, message.Content)).ToArray(),
-        Country,
-        Topic,
-        string.IsNullOrWhiteSpace(Model) ? defaultModel : Model,
-        InterfaceLanguage ?? headerLanguage);
+    public ValidationFailure? TryToApplicationRequest(string? defaultModel, string language, out AIRequest? request) =>
+        AIRequest.TryCreate(
+            Messages?.Select(message => message is null ? null : new AIMessage(message.Role, message.Content)).ToArray(),
+            Country,
+            Topic,
+            string.IsNullOrWhiteSpace(Model) ? defaultModel : Model,
+            InterfaceLanguage ?? language,
+            out request);
 }
 
 public sealed record AiAskResponse(

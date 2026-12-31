@@ -8,10 +8,9 @@ public sealed class CatalogService(ICatalogReader catalog)
     }
 
     public Task<IReadOnlyList<TopicDto>> GetTopicsAsync(
-        string? countryCode,
+        DocumentFilter filter,
         CancellationToken cancellationToken = default)
     {
-        var filter = DocumentFilter.Create(countryCode, topicId: null);
         return catalog.GetTopicsAsync(filter.Country, cancellationToken);
     }
 }
