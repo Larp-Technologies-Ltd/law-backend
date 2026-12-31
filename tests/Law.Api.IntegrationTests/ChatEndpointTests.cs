@@ -5,7 +5,11 @@ using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text.Json;
+using Law.Application.AIGateway;
+using Law.Application.Library;
 using Law.Domain.Entities;
+using Law.Domain.ValueObjects;
+using Law.Infrastructure.AI;
 using Law.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
@@ -118,15 +122,7 @@ public sealed class ChatEndpointTests(LawApiFixture fixture) : IClassFixture<Law
     [Fact]
     public async Task Ask_RequiresBothCredentials_AndOnlyPersistsMatchedTurnForOwner()
     {
-        await fixture.ResetDatabaseAsync();
-        var document = LegalDocument.Create("Civil Code", Country.Create("Ukraine", "UA"),
-            Topic.Create(Title), "Code", content: "Civil legislation is based on equality of participants.");
-        await fixture.SeedAsync(db =>
-        {
-            db.Add(document);
-            return Task.CompletedTask;
-        });
-
+        var document = await SeedCivilCodeAsync();
         using var factory = CreateFactory();
         using var owner = CreateUser(factory);
         var chat = await CreateChatAsync(owner);
@@ -165,6 +161,124 @@ public sealed class ChatEndpointTests(LawApiFixture fixture) : IClassFixture<Law
         Assert.True(turn.GetProperty("createdAt").GetDateTimeOffset() >=
             detail.GetProperty("chat").GetProperty("createdAt").GetDateTimeOffset());
         Assert.Equal(HttpStatusCode.NoContent, (await owner.DeleteAsync(path)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Ask_StoresAllPairs_ButOnlySharesLastEightInThisChatOnOptIn()
+    {
+        await SeedCivilCodeAsync();
+        var gateway = new RecordingGateway();
+        using var factory = CreateFactory(gateway: gateway);
+        using var owner = CreateUser(factory);
+        owner.DefaultRequestHeaders.Add("X-API-Key", AccessKey);
+        using var other = CreateUser(factory);
+        other.DefaultRequestHeaders.Add("X-API-Key", AccessKey);
+        var foreign = await CreateChatAsync(other);
+        var foreignPath = $"{Chats}/{foreign.GetProperty("id").GetGuid()}";
+        await AskAsync(other, foreignPath, "Civil legislation: private question");
+        using var denied = await owner.PostAsJsonAsync($"{foreignPath}/ask",
+            new { question = "Civil legislation?", country = "UA", includeHistory = true });
+        Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
+        Assert.Single(gateway.Calls);
+
+        var chat = await CreateChatAsync(owner);
+        var path = $"{Chats}/{chat.GetProperty("id").GetGuid()}";
+        var history = new List<AIMessage>();
+        for (var i = 1; i <= 10; i++)
+        {
+            var question = $"What is civil legislation? {i}";
+            bool? includeHistory = i switch { 1 or 4 or 10 => true, 3 => false, _ => null };
+            var answer = await AskAsync(owner, path, question, includeHistory);
+            Assert.Equal(i + 1, gateway.Calls.Count);
+            var current = new AIMessage("user", question);
+            var previous = includeHistory == true ? history.TakeLast(16) : Enumerable.Empty<AIMessage>();
+            Assert.Equal(previous.Append(current), gateway.Calls[^1]);
+            history.Add(current);
+            history.Add(new AIMessage("assistant", answer));
+        }
+
+        var detail = await GetAsync(owner, path);
+        Assert.Equal(10, detail.GetProperty("chat").GetProperty("turnCount").GetInt32());
+        var turns = detail.GetProperty("turns").EnumerateArray().ToArray();
+        Assert.Equal(10, turns.Length);
+        for (var i = 0; i < turns.Length; i++)
+        {
+            Assert.Equal(i + 1, turns[i].GetProperty("number").GetInt32());
+            Assert.Equal(history[2 * i].Content, turns[i].GetProperty("question").GetString());
+            Assert.Equal(history[2 * i + 1].Content, turns[i].GetProperty("answer").GetString());
+        }
+    }
+
+    [Fact]
+    public async Task ChangedAgent_RejectsAskBeforeGeneration_ButKeepsOldChatReadable()
+    {
+        await SeedCivilCodeAsync();
+        var gateway = new RecordingGateway();
+        using var factory = CreateFactory(gateway: gateway);
+        using var owner = CreateUser(factory);
+        owner.DefaultRequestHeaders.Add("X-API-Key", AccessKey);
+        var chat = await CreateChatAsync(owner);
+        var path = $"{Chats}/{chat.GetProperty("id").GetGuid()}";
+        const string question = "What is civil legislation?";
+        var answer = await AskAsync(owner, path, question);
+
+        using var changed = CreateFactory(gateway: gateway, model: "stub-v2");
+        using var client = changed.CreateClient();
+        client.DefaultRequestHeaders.Authorization = owner.DefaultRequestHeaders.Authorization;
+        client.DefaultRequestHeaders.Add("X-API-Key", AccessKey);
+        var newChat = await CreateChatAsync(client);
+        Assert.NotEqual(chat.GetProperty("agentId").GetString(), newChat.GetProperty("agentId").GetString());
+        using var response = await client.PostAsJsonAsync($"{path}/ask",
+            new { question = "Civil legislation again?", country = "UA", includeHistory = true });
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Single(gateway.Calls);
+
+        var detail = await GetAsync(client, path);
+        var summary = detail.GetProperty("chat");
+        Assert.Equal(chat.GetProperty("agentId").GetString(), summary.GetProperty("agentId").GetString());
+        Assert.Equal(1, summary.GetProperty("turnCount").GetInt32());
+        var turn = Assert.Single(detail.GetProperty("turns").EnumerateArray());
+        Assert.Equal(question, turn.GetProperty("question").GetString());
+        Assert.Equal(answer, turn.GetProperty("answer").GetString());
+    }
+
+    private static async Task<string> AskAsync(HttpClient client, string path, string question,
+        bool? includeHistory = null)
+    {
+        var request = new Dictionary<string, object> { ["question"] = question, ["country"] = "UA" };
+        if (includeHistory.HasValue)
+            request["includeHistory"] = includeHistory.Value;
+        using var response = await client.PostAsJsonAsync($"{path}/ask", request);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var result = await response.Content.ReadFromJsonAsync<JsonElement>();
+        return result.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString()!;
+    }
+
+    private sealed class RecordingGateway : IAIGateway
+    {
+        public List<AIMessage[]> Calls { get; } = [];
+
+        public async Task<AIGatewayResult> GenerateAsync(AIRequest request, IReadOnlyList<RetrievedSource> sources,
+            CancellationToken cancellationToken = default)
+        {
+            Calls.Add(request.Messages.ToArray());
+            var result = await new StubAIGateway().GenerateAsync(request, sources, cancellationToken);
+            return result with { Answer = LegalAnswer.Create($"Answer {Calls.Count}", result.Answer!.Citations) };
+        }
+    }
+
+    private async Task<LegalDocument> SeedCivilCodeAsync()
+    {
+        await fixture.ResetDatabaseAsync();
+        var document = LegalDocument.Create("Civil Code", Country.Create("Ukraine", "UA"),
+            Topic.Create(Title), "Code", content: "Civil legislation is based on equality of participants.");
+        await fixture.SeedAsync(db =>
+        {
+            db.Add(document);
+            return Task.CompletedTask;
+        });
+
+        return document;
     }
 
     private static async Task<JsonElement> CreateChatAsync(HttpClient owner)
@@ -207,7 +321,8 @@ public sealed class ChatEndpointTests(LawApiFixture fixture) : IClassFixture<Law
         public override DateTimeOffset GetUtcNow() => Now;
     }
 
-    private WebApplicationFactory<Program> CreateFactory(bool enabled = true, TimeProvider? clock = null)
+    private WebApplicationFactory<Program> CreateFactory(bool enabled = true, TimeProvider? clock = null,
+        IAIGateway? gateway = null, string model = "stub")
     {
         using var scope = fixture.Services.CreateScope();
         var connection = scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.GetConnectionString()!;
@@ -218,7 +333,9 @@ public sealed class ChatEndpointTests(LawApiFixture fixture) : IClassFixture<Law
             builder.UseSetting("Database:AutoMigrate", "false");
             builder.UseSetting("AI:AccessKey", AccessKey);
             builder.UseSetting("AI:Provider", "stub");
-            builder.UseSetting("AI:DefaultModel", "stub");
+            builder.UseSetting("AI:DefaultModel", model);
+            if (gateway is not null)
+                builder.ConfigureServices(services => services.AddSingleton(gateway));
             builder.UseSetting("Chats:Enabled", enabled.ToString());
             builder.UseSetting("Chats:RetentionDays", "7");
             builder.UseSetting("Chats:Authority", Issuer);

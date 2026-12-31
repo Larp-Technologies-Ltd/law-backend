@@ -46,6 +46,11 @@ public static class ArticleEvidenceMap
         "свободи, передбачені статтями 24, 25, 27, 28, 29, 40, 47, 51, 52, 55,\n" +
         "56, 57, 58, 59, 60, 61, 62, 63 цієї Конституції.";
 
+    private const string JudicialAppeal =
+        "Кожному гарантується право на оскарження в суді рішень, дій\n" +
+        "чи бездіяльності органів державної влади, органів місцевого\n" +
+        "самоврядування, посадових і службових осіб.";
+
     public static IReadOnlyList<ArticleEvidenceLink> All { get; } =
     [
         .. Links("access-restrictions", AccessLaw, Restrictions, "ст. 6, ч. 2",
@@ -56,6 +61,10 @@ public static class ArticleEvidenceMap
             uk: "Стаття 23 дозволяє оскаржити рішення, дії чи бездіяльність керівнику розпорядника, вищому органу або до суду.",
             ru: "По статье 23 решение, действие или бездействие можно обжаловать руководителю держателя информации, вышестоящему органу или в суд.",
             en: "Article 23 allows you to challenge a decision, action or failure to act before the head of the information holder, a higher authority or a court."),
+        .. Links("appeal-information-refusal", Constitution, JudicialAppeal, "ст. 55, ч. 2",
+            uk: "Стаття 55 Конституції гарантує судове оскарження рішень, дій чи бездіяльності органів та посадових осіб; стаття 23 закону про доступ прямо дозволяє оскаржити рішення, дії чи бездіяльність розпорядника інформації.",
+            ru: "Статья 55 Конституции гарантирует судебное обжалование решений, действий или бездействия органов и должностных лиц; статья 23 закона о доступе прямо разрешает обжаловать решения, действия или бездействие держателя информации.",
+            en: "Article 55 of the Constitution guarantees judicial review of decisions, actions or inaction by public bodies and officials; Article 23 of the access law expressly permits challenges to an information holder’s decisions, actions or inaction."),
         .. Links("information-request-or-citizen-appeal", AccessLaw, Request, "ст. 19, ч. 1",
             uk: "Якщо потрібен уже наявний документ або відомості, якими володіє розпорядник, сформулюйте запит на публічну інформацію.",
             ru: "Если нужен уже существующий документ или сведения, которыми располагает держатель информации, подайте запрос публичной информации.",
@@ -64,6 +73,10 @@ public static class ArticleEvidenceMap
             uk: "Стаття 34 Конституції захищає свободу думки і слова та право поширювати інформацію.",
             ru: "Статья 34 Конституции защищает свободу слова и право распространять информацию.",
             en: "Article 34 of the Constitution protects freedom of speech and the right to share information."),
+        .. Links("freedom-of-expression", AccessLaw, Restrictions, "ст. 6, ч. 2",
+            uk: "Стаття 34 Конституції допускає законні обмеження для захисту прав інших людей; стаття 6 закону про доступ вимагає, щоб істотна шкода від оприлюднення переважала суспільний інтерес в отриманні інформації.",
+            ru: "Статья 34 Конституции допускает установленные законом ограничения для защиты прав других людей; статья 6 закона о доступе требует, чтобы существенный вред от обнародования перевешивал общественный интерес в получении информации.",
+            en: "Article 34 of the Constitution allows lawful restrictions to protect others’ rights; Article 6 of the access law requires the substantial harm from disclosure to outweigh the public interest in receiving the information."),
         .. Links("witness-and-self-incrimination", Constitution, Testimony, "ст. 63, ч. 1",
             uk: "За статтею 63 Конституції людина не відповідає за відмову давати показання чи пояснення щодо себе, членів сім’ї та близьких родичів.",
             ru: "Статья 63 Конституции освобождает от ответственности за отказ давать показания или объяснения о себе, членах семьи и близких родственниках.",

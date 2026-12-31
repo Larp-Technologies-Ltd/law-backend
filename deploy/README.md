@@ -75,6 +75,38 @@ Required repository secrets: `DEPLOY_HOST`, `DEPLOY_SSH_KEY` and
 `DEPLOY_KNOWN_HOSTS`. The host key must be verified out-of-band; do not disable
 strict host verification. Never put database or NVIDIA secrets in the workflow.
 
+## Optional features and the agent bridge
+
+Chats, Brave search and the inter-site bridge are independent opt-in features.
+Run `python3 deploy/check-features.py --help` for local preflight flags. The
+checker reads only the current process environment, never `.env`, and does not
+verify credentials or model availability. Configure OIDC before enabling chats;
+the shared AI key alone is not user authentication. Keep both disabled until
+their server configuration and retention policy are approved.
+
+The bridge uses separate per-site `Bridge__Agents__<id>__Key` values and explicit
+server-side recipient lists. It never transfers a full chat or automatically
+forwards a message. See the [bridge contract](../README.md#мост-между-сайтами-и-оркестратором)
+and run the local client tests before configuring an operator account:
+
+```sh
+python3 -m unittest discover -s tools/bridge -v
+```
+
+Set `Bridge__Enabled=true` only after provisioning all required agents and their
+keys through the server's secret store. The API validates names, distinct keys,
+allowed routes and a 1–168-hour retention period at startup. The migration adds
+`AgentBriefs`; it does not populate production data. Rollback is blocked while
+briefs exist: take a backup and archive them deliberately before reverting the
+schema or application image. Expired briefs are hidden from reads immediately;
+the background purge runs every five minutes and is not an immediate-deletion SLA.
+
+Before enabling this on a shared server, review TLS termination, access to the
+database/backups and the operator's logging policy. Do not put site keys in a
+public frontend bundle or logs. The client is for trusted server-side operators,
+not browser JavaScript. No production bridge keys or recipients are configured
+by the tests in this repository.
+
 ## Operations and recovery
 
 Backups reside in `~/law-backend/backups/`; a pre-deploy backup is retained

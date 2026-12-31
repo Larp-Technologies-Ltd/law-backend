@@ -2,6 +2,7 @@ using Law.Api.Middleware;
 using Law.Api.Configuration;
 using Law.Api.Contracts;
 using Law.Application;
+using Law.Application.Bridge;
 using Law.Infrastructure;
 using Law.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -25,6 +26,13 @@ builder.Services.AddInfrastructure(connectionString,
     builder.Configuration["AI:Nvidia:ApiKey"]);
 builder.Services.AddControllers();
 var chatsEnabled = builder.Services.AddAgentFeatures(builder.Configuration);
+var bridgeEnabled = builder.Services.AddBridgeFeatures(builder.Configuration);
+if (bridgeEnabled)
+{
+    builder.Services.AddScoped<IBridgeStore, BridgeStore>();
+    builder.Services.AddScoped<BridgeOrchestrator>();
+    builder.Services.AddHostedService<BridgeCleanup>();
+}
 builder.Services.AddOpenApi(options =>
 {
     options.AddOperationTransformer((operation, _, _) =>
@@ -39,6 +47,26 @@ builder.Services.AddOpenApi(options =>
         }
         return Task.CompletedTask;
     });
+    if (bridgeEnabled)
+        options.AddDocumentTransformer((document, _, _) =>
+        {
+            const string agentKey = "AgentKey";
+            document.Components ??= new OpenApiComponents();
+            document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
+            document.Components.SecuritySchemes[agentKey] = new OpenApiSecurityScheme
+            {
+                Type = SecuritySchemeType.ApiKey, In = ParameterLocation.Header,
+                Name = BridgeAuthentication.HeaderName,
+                Description = "Per-site server credential. Each agent has its own key and allowed recipients."
+            };
+            foreach (var (route, path) in document.Paths.Where(p => p.Key.StartsWith("/api/bridge", StringComparison.Ordinal)))
+                foreach (var operation in path.Operations!.Values)
+                    operation.Security = [new OpenApiSecurityRequirement
+                    {
+                        [new OpenApiSecuritySchemeReference(agentKey, document)] = []
+                    }];
+            return Task.CompletedTask;
+        });
     options.AddDocumentTransformer((document, _, _) =>
     {
         if (document.Paths.TryGetValue("/api/ai/ask", out var path) &&
@@ -85,6 +113,13 @@ builder.Services.AddKeyedSingleton<SemaphoreSlim>("ai", (_, _) => new SemaphoreS
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("bridge", http => RateLimitPartition.GetFixedWindowLimiter(
+        $"bridge:{http.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value}",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = builder.Environment.IsProduction() ? 120 : 1000,
+            Window = TimeSpan.FromMinutes(1), QueueLimit = 0
+        }));
     options.OnRejected = async (context, cancellationToken) =>
         await context.HttpContext.Response.WriteAsJsonAsync(
             new ApiError(context.HttpContext.Request.Preferred().Pick("AI request limit exceeded.",
@@ -151,14 +186,14 @@ app.UseStatusCodePages(async context =>
             : code.Pick("Request failed.", "Помилка запиту.", "Ошибка запроса."),
         response.StatusCode));
 });
-if (chatsEnabled)
+app.Use(async (context, next) =>
 {
-    app.Use(async (context, next) =>
-    {
-        if (context.Request.Path.StartsWithSegments("/api/chats"))
-            context.Response.Headers.CacheControl = "private, no-store";
-        await next();
-    });
+    if (context.Request.Path.StartsWithSegments("/api/chats") || context.Request.Path.StartsWithSegments("/api/bridge"))
+        context.Response.Headers.CacheControl = "private, no-store";
+    await next();
+});
+if (chatsEnabled || bridgeEnabled)
+{
     app.UseAuthentication();
     app.UseAuthorization();
 }

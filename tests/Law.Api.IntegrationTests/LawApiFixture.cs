@@ -75,6 +75,12 @@ public sealed class LawApiFixture : IAsyncLifetime
         var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         await dbContext.Database.ExecuteSqlRawAsync(
             """
+            DO $$
+            BEGIN
+                IF to_regclass('"AgentBriefs"') IS NOT NULL THEN
+                    TRUNCATE TABLE "AgentBriefs";
+                END IF;
+            END $$;
             TRUNCATE TABLE
                 "SourceCitations",
                 "LegalDocumentLawSources",

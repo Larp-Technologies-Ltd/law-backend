@@ -214,9 +214,9 @@ public sealed class ArticlesEndpointTests(LawApiFixture fixture) : IClassFixture
 
     private sealed record Article(string Slug, string Language)
     {
+        public string Body { get; init; } = $"{Language}/{Slug} full text";
         public string Title => $"{Language}/{Slug} title";
         public string Summary => $"{Language}/{Slug} summary";
-        public string Body => $"{Language}/{Slug} full text";
         public string SourceUrl => $"https://example.org/{Language}/{Slug}";
         public string SourceReference => $"{Language}/{Slug}, section 1";
     }

@@ -1,9 +1,12 @@
 using System.Net.Http.Json;
 using Law.Application.Library;
 using Law.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
@@ -54,8 +57,77 @@ public sealed class MigrationTests(LawApiFixture fixture) : IClassFixture<LawApi
         var rollback = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(previous));
         Assert.Contains("Rollback would lose glossary", rollback.MessageText);
         Assert.True(await db.GlossaryTerms.AnyAsync(t => t.Id == id && t.CountryId == countryId && t.Language == "uk"));
+        await ResetCurrentSchemaAsync();
+    }
+
+    [Fact]
+    public async Task AgentBridgeMigration_PreservesLibraryAndProtectsExistingBriefs()
+    {
+        await fixture.ResetDatabaseAsync();
+        using var scope = fixture.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var migrator = db.GetService<IMigrator>();
+        const string previous = "20261230222758_AddLocalizedArticles";
+        await migrator.MigrateAsync(previous);
+        using var factory = CreateDownlevelFactory(db);
+        // The old schema stays isolated: startup and OpenAPI must not require the new table.
+        using var openApi = await factory.CreateClient().GetAsync("/openapi/v1.json");
+        Assert.Equal(System.Net.HttpStatusCode.OK, openApi.StatusCode);
+
+        var countryId = Guid.NewGuid();
+        var documentId = Guid.NewGuid();
+        var createdAt = DateTimeOffset.UtcNow;
+        await db.Database.ExecuteSqlAsync($"""
+            INSERT INTO "Countries" ("Id", "Name", "Code", "CreatedAtUtc")
+            VALUES ({countryId}, 'Ukraine', 'UA', {createdAt});
+            INSERT INTO "Topics" ("Id", "Name", "CreatedAtUtc")
+            VALUES ({Guid.NewGuid()}, 'Information law', {createdAt});
+            INSERT INTO "LegalDocuments" ("Id", "Title", "Content", "Type", "CountryId", "TopicId", "CreatedAtUtc")
+            SELECT {documentId}, 'Existing law', 'Original text', 'law', {countryId}, "Id", {createdAt} FROM "Topics"
+            """);
+        await migrator.MigrateAsync();
+        var document = await db.LegalDocuments.AsNoTracking().SingleAsync(d => d.Id == documentId);
+        Assert.Equal("Existing law", document.Title.Value);
+        Assert.Equal(countryId, document.CountryId);
+
+        var brief = new Law.Application.Bridge.Brief(Guid.NewGuid(), Guid.NewGuid(), "site", "orchestrator",
+            "Synthetic question", createdAt, createdAt.AddDays(1));
+        await db.Database.ExecuteSqlAsync($"""
+            INSERT INTO "AgentBriefs" ("Id", "ThreadId", "Sender", "Recipient", "Summary", "CreatedAt", "ExpiresAt")
+            VALUES ({brief.Id}, {brief.ThreadId}, {brief.Sender}, {brief.Recipient},
+                    {brief.Summary}, {brief.CreatedAt}, {brief.ExpiresAt})
+            """);
+        var rollback = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(previous));
+        Assert.Contains("Rollback would discard agent briefs", rollback.MessageText);
+        Assert.Equal(1L, await db.Database.SqlQueryRaw<long>("SELECT count(*) AS \"Value\" FROM \"AgentBriefs\"").SingleAsync());
+        await db.Database.ExecuteSqlAsync($"DELETE FROM \"AgentBriefs\" WHERE \"Id\" = {brief.Id}");
+        await migrator.MigrateAsync(previous);
+        using (var downlevel = CreateDownlevelFactory(db))
+        {
+            using var response = await downlevel.CreateClient().GetAsync("/openapi/v1.json");
+            Assert.Equal(System.Net.HttpStatusCode.OK, response.StatusCode);
+        }
+        var restored = await db.LegalDocuments.AsNoTracking().SingleAsync(d => d.Id == documentId);
+        Assert.Equal(documentId, restored.Id);
+        Assert.Equal("Existing law", restored.Title.Value);
+        await migrator.MigrateAsync();
+        // Reapplying the migration must not duplicate or repopulate retained library data.
+        var repeated = await db.LegalDocuments.AsNoTracking().SingleAsync(d => d.Id == documentId);
+        Assert.Equal(document.Id, repeated.Id);
+        Assert.Equal("Existing law", repeated.Title.Value);
+        await ResetCurrentSchemaAsync();
+    }
+
+    private async Task ResetCurrentSchemaAsync()
+    {
         await fixture.ResetDatabaseAsync();
     }
+
+    private WebApplicationFactory<Program> CreateDownlevelFactory(AppDbContext db) =>
+        new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder
+            .UseEnvironment("Testing")
+            .UseSetting("ConnectionStrings:DefaultConnection", db.Database.GetConnectionString()!)
+            .UseSetting("Database:AutoMigrate", "false"));
 
     [Fact]
     public async Task ExistingSource_IsBackfilledFromName()
