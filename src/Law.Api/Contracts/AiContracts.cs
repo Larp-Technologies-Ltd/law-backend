@@ -14,6 +14,7 @@ public sealed record AiAskRequest(
     Guid? Topic = null)
 {
     public string? InterfaceLanguage { get; init; }
+    public string? WebSearchQuery { get; init; }
 
     public ValidationFailure? TryToApplicationRequest(string? defaultModel, string language, out AIRequest? request) =>
         AIRequest.TryCreate(
@@ -38,6 +39,7 @@ public sealed record AiAskResponse(
     IReadOnlyList<AiClaimDto> Claims)
 {
     public IReadOnlyList<RelatedArticle> RelatedArticles { get; init; } = [];
+    public IReadOnlyList<WebReference> ExternalSources { get; init; } = [];
 }
 
 public sealed record AiClaimDto(string Text, IReadOnlyList<Guid> CitationIds);

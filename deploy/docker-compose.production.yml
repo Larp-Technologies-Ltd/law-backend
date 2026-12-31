@@ -9,6 +9,12 @@ services:
       AI__DefaultModel: ${AI__DefaultModel:-stub}
       AI__Nvidia__ApiKey: ${AI__Nvidia__ApiKey:-}
       AI__AccessKey: ${AI__AccessKey:?Set AI__AccessKey}
+      Chats__Enabled: ${Chats__Enabled:-false}
+      Chats__Authority: ${Chats__Authority:-}
+      Chats__Audience: ${Chats__Audience:-}
+      Chats__RetentionDays: ${Chats__RetentionDays:-0}
+      WebSearch__Enabled: ${WebSearch__Enabled:-false}
+      WebSearch__ApiKey: ${WebSearch__ApiKey:-}
       Cors__AllowedOrigins__0: ${LAW_FRONTEND_ORIGIN:-https://samedy.xyz}
     ports:
       - "127.0.0.1:18081:8080"

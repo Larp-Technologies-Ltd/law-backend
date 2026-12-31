@@ -4,5 +4,6 @@ public enum AIGatewayProvider
 {
     Stub,
     Nvidia,
-    Library
+    Library,
+    Web
 }

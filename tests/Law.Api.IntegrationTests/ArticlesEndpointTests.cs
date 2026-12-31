@@ -17,6 +17,17 @@ public sealed class ArticlesEndpointTests(LawApiFixture fixture) : IClassFixture
 
     public Task DisposeAsync() => Task.CompletedTask;
 
+    [Fact]
+    public async Task Evidence_RequiresExistingTranslationAndExactClaim()
+    {
+        await SeedAsync(new Article("access-restrictions", "en"));
+        const string route = Route + "/access-restrictions/evidence";
+        Assert.Empty((await GetOkJsonAsync(route)).EnumerateArray());
+        Assert.Equal(HttpStatusCode.NotFound, (await fixture.Client.GetAsync(route + "?language=ru")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await fixture.Client.GetAsync(route + "?language=de")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await fixture.Client.GetAsync(Route + "/Bad_slug/evidence")).StatusCode);
+    }
+
     [Theory]
     [InlineData("", "en")]
     [InlineData("?language=%20uK%20", "uk")]

@@ -32,6 +32,11 @@ internal static class AiResponseMapper
             };
             answerText += $"\n\n{heading}: {article.Title}\n\n{article.Excerpt}";
         }
+        if (result.ExternalSources.Count != 0)
+            answerText = language.Pick(
+                "No supporting library sources. Review the external links before relying on them.",
+                "У бібліотеці бракує підтверджень. Перевірте зовнішні посилання.",
+                "В библиотеке недостаточно подтверждений. Проверьте внешние ссылки.");
         var disclaimer = language switch
         {
             "uk" => "Відповідь має інформаційний характер і не є юридичною консультацією. Перевіряйте актуальність джерел.",
@@ -44,7 +49,7 @@ internal static class AiResponseMapper
             $"chatcmpl-{provider}-{Guid.NewGuid():N}",
             "chat.completion",
             createdAt.ToUnixTimeSeconds(),
-            result.Provider == AIGatewayProvider.Library ? "library" : request.Model,
+            result.Provider is AIGatewayProvider.Library or AIGatewayProvider.Web ? provider : request.Model,
             [new AiChoiceDto(0, new AiResponseMessageDto("assistant", answerText), "stop")],
             (answer?.Citations ?? []).Select(citation => new AiSourceDto(
                 citation.Id,
@@ -69,7 +74,7 @@ internal static class AiResponseMapper
             MapUsage(result, request),
             result.Claims?.Select(claim =>
                 new AiClaimDto(claim.Text, claim.Citations.Select(citation => citation.Id).ToArray())).ToArray()
-                ?? []) { RelatedArticles = result.RelatedArticles };
+                ?? []) { RelatedArticles = result.RelatedArticles, ExternalSources = result.ExternalSources };
     }
 
     private static AiUsageDto MapUsage(AIGatewayResult result, AIRequest request)

@@ -1,5 +1,6 @@
 using Law.Application.AIGateway;
 using Law.Application.Library;
+using Law.Application.Chats;
 using Law.Infrastructure.AI;
 using Law.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -20,7 +21,9 @@ public static class DependencyInjection
         services.AddScoped<ICatalogReader, CatalogReader>();
         services.AddScoped<IGlossaryReader, GlossaryReader>();
         services.AddScoped<IArticleReader, ArticleReader>();
+        services.AddScoped<IArticleEvidenceReader, ArticleEvidenceReader>();
         services.AddScoped<IArticleSearch, ArticleReader>();
+        services.AddScoped<IChatStore, ChatStore>();
         if (string.Equals(aiProvider, "stub", StringComparison.OrdinalIgnoreCase))
         {
             services.AddScoped<IAIGateway, StubAIGateway>();

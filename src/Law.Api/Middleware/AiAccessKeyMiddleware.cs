@@ -5,7 +5,7 @@ using Law.Api.Contracts;
 namespace Law.Api.Middleware;
 
 /// <summary>Protects paid AI calls independently of public document endpoints.</summary>
-[AttributeUsage(AttributeTargets.Class)]
+[AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
 public sealed class RequireAiKeyAttribute : Attribute;
 
 public sealed class AiAccessKeyMiddleware(RequestDelegate next, IConfiguration configuration)

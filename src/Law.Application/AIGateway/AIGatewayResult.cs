@@ -10,4 +10,5 @@ public sealed record AIGatewayResult(
     IReadOnlyList<GroundedClaim>? Claims = null)
 {
     public IReadOnlyList<RelatedArticle> RelatedArticles { get; init; } = [];
+    public IReadOnlyList<WebReference> ExternalSources { get; init; } = [];
 }

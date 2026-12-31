@@ -29,16 +29,13 @@ public sealed partial class ArticleReader(AppDbContext context) : IArticleReader
         return await context.Database.SqlQuery<RelatedArticle>($"""
             WITH search AS (
                 SELECT {config}::regconfig AS cfg, websearch_to_tsquery({config}::regconfig, {terms}) AS q
-            ), candidates AS (
-                SELECT a.*, s.q, s.cfg,
-                    setweight(to_tsvector(s.cfg, regexp_replace(a."Title", {UrlPattern}, ' ', 'gi')), 'A') ||
-                    setweight(to_tsvector(s.cfg, regexp_replace(a."Summary", {UrlPattern}, ' ', 'gi')), 'B') ||
-                    setweight(to_tsvector(s.cfg, regexp_replace(a."Body", {UrlPattern}, ' ', 'gi')), 'C') AS vector
+            ), ranked AS (
+                SELECT a."Slug", a."Language", a."Title", a."SourceUrl", a."SourceReference", a."Body",
+                       s.q, s.cfg, ts_rank_cd(a."SearchVector", s.q) AS score
                 FROM "Articles" a CROSS JOIN search s
                 WHERE a."Language" = {language} AND a."SourceUrl" = ANY({publications})
-            ), ranked AS (
-                SELECT *, ts_rank_cd(vector, q) AS score FROM candidates
-                WHERE vector @@ q ORDER BY score DESC, "Slug" LIMIT 3
+                  AND a."SearchVector" @@ s.q
+                ORDER BY score DESC, a."Slug" LIMIT 3
             )
             SELECT "Slug", "Language", "Title", "SourceUrl", "SourceReference",
                    CASE WHEN length("Body") <= 1600 THEN "Body" ELSE (

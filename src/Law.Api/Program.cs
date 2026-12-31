@@ -1,9 +1,11 @@
 using Law.Api.Middleware;
+using Law.Api.Configuration;
 using Law.Api.Contracts;
 using Law.Application;
 using Law.Infrastructure;
 using Law.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.OpenApi;
 using System.Threading.RateLimiting;
@@ -22,6 +24,7 @@ builder.Services.AddInfrastructure(connectionString,
     builder.Configuration["AI:Provider"] ?? "stub",
     builder.Configuration["AI:Nvidia:ApiKey"]);
 builder.Services.AddControllers();
+var chatsEnabled = builder.Services.AddAgentFeatures(builder.Configuration);
 builder.Services.AddOpenApi(options =>
 {
     options.AddOperationTransformer((operation, _, _) =>
@@ -55,6 +58,25 @@ builder.Services.AddOpenApi(options =>
             {
                 [new OpenApiSecuritySchemeReference(scheme, document)] = []
             }];
+            if (chatsEnabled)
+            {
+                const string bearer = "ChatBearer";
+                document.Components.SecuritySchemes[bearer] = new OpenApiSecurityScheme
+                    { Type = SecuritySchemeType.Http, Scheme = "bearer", BearerFormat = "JWT" };
+                foreach (var (route, item) in document.Paths.Where(p => p.Key.StartsWith("/api/chats", StringComparison.Ordinal)))
+                {
+                    if (item.Operations is null)
+                        continue;
+                    foreach (var operation in item.Operations.Values)
+                    {
+                        var requirements = new OpenApiSecurityRequirement
+                            { [new OpenApiSecuritySchemeReference(bearer, document)] = [] };
+                        if (route.EndsWith("/ask", StringComparison.Ordinal))
+                            requirements[new OpenApiSecuritySchemeReference(scheme, document)] = [];
+                        operation.Security = [requirements];
+                    }
+                }
+            }
         }
         return Task.CompletedTask;
     });
@@ -92,7 +114,7 @@ builder.Services.AddCors(options => options.AddPolicy("Frontend", policy =>
         .AllowAnyMethod()));
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<RequestValidationExceptionHandler>();
-builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.TryAddSingleton(TimeProvider.System);
 
 var app = builder.Build();
 
@@ -119,8 +141,6 @@ app.Use(async (context, next) =>
     await next();
 });
 app.UseCors("Frontend");
-app.UseMiddleware<AiAccessKeyMiddleware>();
-app.UseRateLimiter();
 app.UseStatusCodePages(async context =>
 {
     var response = context.HttpContext.Response;
@@ -131,6 +151,19 @@ app.UseStatusCodePages(async context =>
             : code.Pick("Request failed.", "Помилка запиту.", "Ошибка запроса."),
         response.StatusCode));
 });
+if (chatsEnabled)
+{
+    app.Use(async (context, next) =>
+    {
+        if (context.Request.Path.StartsWithSegments("/api/chats"))
+            context.Response.Headers.CacheControl = "private, no-store";
+        await next();
+    });
+    app.UseAuthentication();
+    app.UseAuthorization();
+}
+app.UseMiddleware<AiAccessKeyMiddleware>();
+app.UseRateLimiter();
 
 app.MapControllers();
 app.MapOpenApi().ExcludeFromDescription();

@@ -19,6 +19,7 @@ public sealed class OpenApiTests(LawApiFixture fixture) : IClassFixture<LawApiFi
             ("/api/documents/{id}", "GetLegalDocumentRevision"),
             ("/api/articles", "ListLawArticles"),
             ("/api/articles/{slug}", "GetLawArticle"),
+            ("/api/articles/{slug}/evidence", "GetArticleEvidence"),
             ("/api/glossary/scopes", "ListLegalGlossaryScopes"),
             ("/api/glossary", "ListLegalGlossaryTerms"),
             ("/api/glossary/{id}", "GetLegalGlossaryTerm")

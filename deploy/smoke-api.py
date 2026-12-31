@@ -112,9 +112,22 @@ class Smoke:
         if not re.fullmatch("[a-z0-9]+(?:-[a-z0-9]+)*", slug):
             self.failed += 1
             return
-        self.check(f"/api/articles/{slug}{query}",
+        article = self.check(f"/api/articles/{slug}{query}",
                    lambda data: data["slug"] == slug and data["language"] == language
                    and bool(data["body"].strip()))
+        if self.require_ua and article:
+            links = self.check(f"/api/articles/{slug}/evidence{query}",
+                lambda data: isinstance(data, list) and bool(data)
+                and all(link["claim"] and link["claim"] in article["body"]
+                        and UUID(link["documentId"]) and link["excerpt"]
+                        and link["textRange"]["start"] >= 0
+                        and link["textRange"]["length"] > 0 for link in data))
+            for link in links or []:
+                start = link["textRange"]["start"]
+                end = start + link["textRange"]["length"]
+                self.check("/api/documents/" + link["documentId"],
+                    lambda doc: doc["content"].encode("utf-16-le")[2*start:2*end]
+                    == link["excerpt"].encode("utf-16-le"))
 
     def run(self):
         self.check("/health")
