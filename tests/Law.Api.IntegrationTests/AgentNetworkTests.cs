@@ -31,7 +31,7 @@ public sealed class AgentNetworkTests(LawApiFixture fixture) : IClassFixture<Law
         using var factory = CreateFactory(bridge: false);
         using var client = factory.CreateClient();
         var status = await StatusAsync(client);
-        Assert.Equal("WAW", status.GetProperty("name").GetString());
+        Assert.Equal("Meridian", status.GetProperty("name").GetString());
         Assert.Equal("not-loaded", status.GetProperty("status").GetString());
         Assert.Equal(0, status.GetProperty("agentCount").GetInt32());
         Assert.Equal("orchestrator", status.GetProperty("routerName").GetString());

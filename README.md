@@ -5,6 +5,8 @@ AI-сценарий с обязательными ссылками на доку
 
 [Обзор проекта и результаты](PROJECT.md) · [План MVP](PLAN.md) · [Работа с субагентами OpenCode](AGENTS.md)
 
+Интеграция с [Meridian](docs/meridian-integration.md).
+
 ## Запуск
 
 Требуются .NET SDK 11 и Docker.

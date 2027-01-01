@@ -18,13 +18,13 @@ public sealed class AgentNetworkController(AgentNetwork network, IConfiguration 
     public ActionResult<AgentNetworkStatus> Status(CancellationToken ct)
     {
         if (!config.GetValue<bool>("Bridge:Enabled"))
-            return Ok(new AgentNetworkStatus("WAW", "not-loaded", 0, "orchestrator", null));
+            return Ok(new AgentNetworkStatus("Meridian", "not-loaded", 0, "orchestrator", null));
         var snapshot = network.Status(ct);
         var status = snapshot.RouterAlive && snapshot.AgentCount > 0 ? "ready"
             : snapshot.Stale ? "error" : "loading";
         var error = status == "error" ? Request.Preferred().Pick("Agent heartbeat expired.",
             "Термін сигналу агента минув.", "Срок сигнала агента истёк.") : null;
-        return Ok(new AgentNetworkStatus("WAW", status, snapshot.AgentCount, "orchestrator", error));
+        return Ok(new AgentNetworkStatus("Meridian", status, snapshot.AgentCount, "orchestrator", error));
     }
 
     [HttpPost("api/bridge/heartbeat", Name = "AgentHeartbeat"), Authorize(Policy = "bridge-agent"), EnableRateLimiting("bridge")]
