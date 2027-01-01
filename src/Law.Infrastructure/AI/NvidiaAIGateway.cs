@@ -47,18 +47,18 @@ public sealed class NvidiaAIGateway(HttpClient client, string apiKey) : IAIGatew
 
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         budget.CancelAfter(TimeSpan.FromSeconds(110));
-        using var response = await SendWithinBudgetAsync(request.Model, messages, cancellationToken, budget.Token);
-        if (!response.IsSuccessStatusCode)
-            throw new HttpRequestException($"NVIDIA API returned HTTP {(int)response.StatusCode}.", null, response.StatusCode);
-
         JsonDocument json;
         try
         {
+            using var response = await SendWithRetryAsync(request.Model, messages, budget.Token);
+            if (!response.IsSuccessStatusCode)
+                throw new HttpRequestException($"NVIDIA API returned HTTP {(int)response.StatusCode}.", null, response.StatusCode);
+
             if (response.Content.Headers.ContentLength > MaxResponseBytes)
                 throw new InvalidOperationException("Provider response exceeds the size limit.");
             await response.Content.LoadIntoBufferAsync(MaxResponseBytes, budget.Token);
-            json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(cancellationToken),
-                cancellationToken: cancellationToken);
+            json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(budget.Token),
+                cancellationToken: budget.Token);
         }
         catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
         {
@@ -77,7 +77,7 @@ public sealed class NvidiaAIGateway(HttpClient client, string apiKey) : IAIGatew
                 || choices[0].ValueKind != JsonValueKind.Object
                 || (choices[0].TryGetProperty("finish_reason", out var finishReason)
                     && finishReason.ValueKind == JsonValueKind.String
-                    && finishReason.GetString() == "length")
+                    && finishReason.GetString() is "length" or "content_filter")
                 || !choices[0].TryGetProperty("message", out var message)
                 || message.ValueKind != JsonValueKind.Object
                 || !message.TryGetProperty("content", out var content)
@@ -96,19 +96,6 @@ public sealed class NvidiaAIGateway(HttpClient client, string apiKey) : IAIGatew
             {
                 throw new HttpRequestException("AI returned unverifiable source references.", exception);
             }
-        }
-    }
-
-    private async Task<HttpResponseMessage> SendWithinBudgetAsync(
-        string model, List<object> messages, CancellationToken ct, CancellationToken budget)
-    {
-        try
-        {
-            return await SendWithRetryAsync(model, messages, budget);
-        }
-        catch (OperationCanceledException ex) when (!ct.IsCancellationRequested)
-        {
-            throw new HttpRequestException("AI provider timed out.", ex, HttpStatusCode.GatewayTimeout);
         }
     }
 

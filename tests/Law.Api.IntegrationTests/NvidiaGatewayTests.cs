@@ -67,6 +67,24 @@ public sealed class NvidiaGatewayTests
         Assert.Null(result.ReportedUsage);
     }
 
+    [Theory]
+    [InlineData("length")]
+    [InlineData("content_filter")]
+    public async Task Generate_RejectsInterruptedAnswerEvenWithValidClaims(string reason)
+    {
+        var body = JsonSerializer.Serialize(new
+        {
+            choices = new[] { new { finish_reason = reason, message = new { content = "{\"claims\":[]}" } } }
+        });
+        using var client = new HttpClient(new RecordingHandler(HttpStatusCode.OK, body))
+        {
+            BaseAddress = new Uri("https://example.com/")
+        };
+        var gateway = new NvidiaAIGateway(client, "test-key");
+        await Assert.ThrowsAsync<HttpRequestException>(() =>
+            gateway.GenerateAsync(AIRequest.Create([new AIMessage("user", "Q")]), []));
+    }
+
     [Fact]
     public async Task Generate_DistinguishesProviderTimeoutFromCallerCancellation()
     {

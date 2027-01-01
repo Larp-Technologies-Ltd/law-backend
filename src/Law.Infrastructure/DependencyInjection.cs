@@ -33,7 +33,7 @@ public static class DependencyInjection
             if (string.IsNullOrWhiteSpace(nvidiaApiKey))
                 throw new InvalidOperationException("AI:Nvidia:ApiKey must be configured for NVIDIA.");
 
-            services.AddSingleton(new HttpClient
+            services.AddSingleton(new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
             {
                 BaseAddress = new Uri("https://integrate.api.nvidia.com/v1/"),
                 Timeout = TimeSpan.FromSeconds(120)

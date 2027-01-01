@@ -8,16 +8,22 @@ namespace Law.Api.IntegrationTests;
 // Explicitly opt in: these tests make paid network requests using a configured NVIDIA key.
 public sealed class NvidiaLiveTests(LawApiFixture fixture) : IClassFixture<LawApiFixture>
 {
-    [Theory]
+    private sealed class LiveTheoryAttribute : TheoryAttribute
+    {
+        public LiveTheoryAttribute()
+        {
+            if (Environment.GetEnvironmentVariable("LAW_TEST_NVIDIA_LIVE") != "1")
+                Skip = "Set LAW_TEST_NVIDIA_LIVE=1 to enable paid NVIDIA requests.";
+        }
+    }
+
+    [LiveTheory]
     [InlineData("en", "How many hryvnias is the test fee? Use digits.", "10")]
     [InlineData("uk", "Який тестовий збір (test fee) у гривнях? Вкажи цифрами.", "10")]
     [InlineData("ru", "Какой тестовый сбор (test fee) в гривнах? Укажи цифрами.", "10")]
     public async Task Backend_CitesSyntheticFeeInRequestedLanguage(string language, string question, string expected)
     {
         const string model = "nvidia/nemotron-3.5-lightning-30b-a3b";
-        if (Environment.GetEnvironmentVariable("LAW_TEST_NVIDIA_LIVE") != "1")
-            return;
-
         await fixture.ResetDatabaseAsync();
         var document = LegalDocument.Create("Test law", Country.Create("Ukraine", "UA"),
             Topic.Create("Test topic"), "Test", content: "Article 1: The test fee is 10 hryvnias.");

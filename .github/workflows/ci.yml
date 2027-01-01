@@ -29,7 +29,21 @@ jobs:
         run: dotnet build Law.slnx --no-restore -c Release
 
       - name: Test
-        run: dotnet test Law.slnx --no-build -c Release --verbosity normal
+        run: dotnet test Law.slnx --no-build -c Release --verbosity normal --filter 'FullyQualifiedName!~NvidiaLiveTests'
+
+      - name: Ask NVIDIA about a synthetic fee in three languages
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        timeout-minutes: 8
+        env:
+          AI__Nvidia__ApiKey: ${{ secrets.NVIDIA_TEST_API_KEY }}
+          AI__Provider: nvidia
+          LAW_TEST_NVIDIA_LIVE: '1'
+        run: |
+          if [ -z "$AI__Nvidia__ApiKey" ]; then
+            echo "::notice::NVIDIA_TEST_API_KEY missing; live NVIDIA checks skipped."
+            exit 0
+          fi
+          dotnet test tests/Law.Api.IntegrationTests -c Release --no-build --filter 'FullyQualifiedName~NvidiaLiveTests'
 
   docker:
     needs: build-test

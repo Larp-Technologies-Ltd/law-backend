@@ -534,6 +534,9 @@ dotnet ef migrations has-pending-model-changes \
 выбор источников, отмену запросов и направления зависимостей между слоями.
 Тесты с реальными вызовами NVIDIA выполняются только при
 `LAW_TEST_NVIDIA_LIVE=1`, `AI__Provider=nvidia` и настроенном ключе.
+В GitHub Actions при push в `main` секрет `NVIDIA_TEST_API_KEY` включает
+три платных запроса о вымышленном сборе. Без секрета и в pull request
+транспорт NVIDIA заменён тестовым обработчиком. Ошибка включённой проверки блокирует деплой.
 
 Инструкции для production, резервного копирования и GitHub Actions:
 [`deploy/README.md`](deploy/README.md).

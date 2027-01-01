@@ -24,6 +24,9 @@ public sealed class LawApiFixture : IAsyncLifetime
 
     public IServiceProvider Services => _factory.Services;
 
+    internal WebApplicationFactory<Program> WithWebHostBuilder(Action<IWebHostBuilder> configure) =>
+        _factory.WithWebHostBuilder(configure);
+
     public ConcurrentQueue<string> SqlStatements { get; } = new();
 
     public async Task InitializeAsync()
