@@ -44,11 +44,14 @@ public sealed class NvidiaAskEndpointTests(LawApiFixture fixture) : IClassFixtur
         using var response = await client.PostAsJsonAsync("/api/ai/ask", new
         {
             country = "UA",
+            model = "nvidia/nemotron-3.5-lightning-30b-a3b",
             interfaceLanguage = "en",
             messages = new[] { new { role = "user", content = Question } }
         });
 
-        var messages = Assert.Single(handler.Requests).GetProperty("messages").EnumerateArray().ToArray();
+        var request = Assert.Single(handler.Requests);
+        Assert.False(request.GetProperty("chat_template_kwargs").GetProperty("enable_thinking").GetBoolean());
+        var messages = request.GetProperty("messages").EnumerateArray().ToArray();
         Assert.Equal("user", messages[^1].GetProperty("role").GetString());
         Assert.Equal(Question, messages[^1].GetProperty("content").GetString());
         Assert.Contains(messages, message => message.GetProperty("content").GetString()!.Contains(Quote));
