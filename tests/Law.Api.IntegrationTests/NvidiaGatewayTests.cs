@@ -73,7 +73,8 @@ public sealed class NvidiaGatewayTests
         using var client = new HttpClient(new TimeoutHandler()) { BaseAddress = new Uri("https://example.com/") };
         var gateway = new NvidiaAIGateway(client, "test-key");
         var request = AIRequest.Create([new AIMessage("user", "Q")]);
-        await Assert.ThrowsAsync<HttpRequestException>(() => gateway.GenerateAsync(request, []));
+        var timeout = await Assert.ThrowsAsync<HttpRequestException>(() => gateway.GenerateAsync(request, []));
+        Assert.Equal(HttpStatusCode.GatewayTimeout, timeout.StatusCode);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             gateway.GenerateAsync(request, [], new CancellationToken(true)));
     }

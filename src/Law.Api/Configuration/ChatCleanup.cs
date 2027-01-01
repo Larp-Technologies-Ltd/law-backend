@@ -8,7 +8,7 @@ internal sealed class ChatCleanup(IServiceScopeFactory scopes, TimeProvider cloc
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         using var timer = new PeriodicTimer(TimeSpan.FromMinutes(5), clock);
-        while (await timer.WaitForNextTickAsync(stoppingToken))
+        do
         {
             try
             {
@@ -22,6 +22,6 @@ internal sealed class ChatCleanup(IServiceScopeFactory scopes, TimeProvider cloc
             {
                 log.LogError(error, "Expired chat cleanup failed; retrying on the next interval.");
             }
-        }
+        } while (await timer.WaitForNextTickAsync(stoppingToken));
     }
 }

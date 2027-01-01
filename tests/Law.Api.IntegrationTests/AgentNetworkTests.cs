@@ -216,6 +216,36 @@ public sealed class AgentNetworkTests(LawApiFixture fixture) : IClassFixture<Law
         return client;
     }
 
+    [Fact]
+    public void StaleOptionalAgent_DoesNotTurnPendingRouterIntoAnError()
+    {
+        var clock = new TestClock();
+        var network = new Law.Application.Bridge.AgentNetwork(clock);
+        network.Heartbeat("tech", default);
+        clock.Now = clock.Now.AddSeconds(91);
+        network.Heartbeat("law", default);
+        var status = network.Status(default);
+        Assert.False(status.RouterAlive);
+        Assert.False(status.Stale);
+        Assert.Equal(1, status.AgentCount);
+    }
+
+    [Fact]
+    public void BackgroundPurge_RemovesExpiredDecisionsWithoutClientActivity()
+    {
+        var clock = new TestClock();
+        var network = new Law.Application.Bridge.AgentNetwork(clock);
+        var entry = network.Create("owner", "law", "save", "draft", "data_write", null, default);
+        network.Decide("owner", entry.Request!.Id, "approved", default);
+        clock.Now = clock.Now.AddMinutes(4);
+        network.Create("owner", "law", "save", "other", "data_write", null, default);
+        Assert.Equal(0, network.PurgeExpired());
+        clock.Now = clock.Now.AddMinutes(1);
+        Assert.Equal(1, network.PurgeExpired());
+        Assert.Equal(0, network.PurgeExpired());
+        Assert.Single(network.Pending("owner", default));
+    }
+
     private sealed class TestClock : TimeProvider
     {
         public DateTimeOffset Now { get; set; } = DateTimeOffset.UtcNow;

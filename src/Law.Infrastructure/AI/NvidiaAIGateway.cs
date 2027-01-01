@@ -42,7 +42,7 @@ public sealed class NvidiaAIGateway(HttpClient client, string apiKey) : IAIGatew
         messages.AddRange(request.Messages.Where(message => message.Role is "user" or "assistant")
             .Select(message => (object)new { role = message.Role, content = message.Content }));
 
-        using var response = await SendWithRetryAsync(request.Model, messages, cancellationToken);
+        using var response = await SendWithinBudgetAsync(request.Model, messages, cancellationToken);
         if (!response.IsSuccessStatusCode)
             throw new HttpRequestException($"NVIDIA API returned HTTP {(int)response.StatusCode}.", null, response.StatusCode);
 
@@ -87,6 +87,21 @@ public sealed class NvidiaAIGateway(HttpClient client, string apiKey) : IAIGatew
         }
     }
 
+    private async Task<HttpResponseMessage> SendWithinBudgetAsync(
+        string model, List<object> messages, CancellationToken ct)
+    {
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        budget.CancelAfter(TimeSpan.FromSeconds(110));
+        try
+        {
+            return await SendWithRetryAsync(model, messages, budget.Token);
+        }
+        catch (OperationCanceledException ex) when (!ct.IsCancellationRequested)
+        {
+            throw new HttpRequestException("AI provider timed out.", ex, HttpStatusCode.GatewayTimeout);
+        }
+    }
+
     private async Task<HttpResponseMessage> SendWithRetryAsync(
         string model, List<object> messages, CancellationToken cancellationToken)
     {
@@ -96,7 +111,7 @@ public sealed class NvidiaAIGateway(HttpClient client, string apiKey) : IAIGatew
             using var httpRequest = new HttpRequestMessage(HttpMethod.Post, "chat/completions");
             httpRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
             httpRequest.Content = JsonContent.Create(new { model, messages, max_tokens = 1024, stream = false });
-            var response = await SendAsync(httpRequest, cancellationToken);
+            var response = await client.SendAsync(httpRequest, cancellationToken);
             if (response.StatusCode != HttpStatusCode.TooManyRequests || attempt == 3)
                 return response;
 
@@ -112,18 +127,6 @@ public sealed class NvidiaAIGateway(HttpClient client, string apiKey) : IAIGatew
             response.Dispose();
             totalDelay += delay;
             await Task.Delay(delay, cancellationToken);
-        }
-    }
-
-    private async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-    {
-        try
-        {
-            return await client.SendAsync(request, cancellationToken);
-        }
-        catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested && ex.InnerException is TimeoutException)
-        {
-            throw new HttpRequestException("AI provider timed out.", ex);
         }
     }
 

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Law.Application.Chats;
 using Microsoft.EntityFrameworkCore;
 
@@ -49,19 +50,43 @@ public sealed class ChatStore(AppDbContext context) : IChatStore
             WHERE "Owner" = {owner} AND "Id" = {id} AND "ExpiresAt" > {now}
             """).SingleOrDefaultAsync(ct);
 
+    public async Task<IReadOnlyList<ChatContextTurn>> ContextAsync(
+        string owner, Guid id, DateTimeOffset now, int throughNumber, int limit, CancellationToken ct) =>
+        await context.Database.SqlQuery<ChatContextTurn>($"""
+            SELECT t."Question", t."Answer"
+            FROM "ChatTurns" AS t
+            JOIN "Chats" AS c ON c."Id" = t."ChatId"
+            WHERE c."Owner" = {owner} AND c."Id" = {id} AND c."ExpiresAt" > {now}
+              AND t."Number" <= {throughNumber}
+            ORDER BY t."Number" DESC LIMIT {limit}
+            """).ToArrayAsync(ct);
+
+    private sealed record TurnRow(int Number, string Question, string Answer, DateTimeOffset CreatedAt,
+        string? ResponseJson);
+
     public async Task<IReadOnlyList<ChatTurn>> TurnsAsync(
-        string owner, Guid id, DateTimeOffset now, int offset, int limit, CancellationToken ct) =>
-        await context.Database.SqlQuery<ChatTurn>($"""
-            SELECT t."Number", t."Question", t."Answer", t."CreatedAt"
+        string owner, Guid id, DateTimeOffset now, int offset, int limit, CancellationToken ct)
+    {
+        var rows = await context.Database.SqlQuery<TurnRow>($"""
+            SELECT t."Number", t."Question", t."Answer", t."CreatedAt", t."Response"::text AS "ResponseJson"
             FROM "ChatTurns" AS t
             JOIN "Chats" AS c ON c."Id" = t."ChatId"
             WHERE c."Owner" = {owner} AND c."Id" = {id} AND c."ExpiresAt" > {now}
             ORDER BY t."Number"
             LIMIT {limit} OFFSET {offset}
             """).ToArrayAsync(ct);
+        return rows.Select(row => new ChatTurn(row.Number, row.Question, row.Answer, row.CreatedAt)
+        {
+            Response = row.ResponseJson is null ? null : JsonSerializer.Deserialize<JsonElement>(row.ResponseJson)
+        }).ToArray();
+    }
 
-    public async Task<bool> AppendAsync(
+    public Task<bool> AppendAsync(
         string owner, Guid id, int expectedCount, string question, string answer, DateTimeOffset now, CancellationToken ct) =>
+        AppendAsync(owner, id, expectedCount, question, answer, null, now, ct);
+
+    public async Task<bool> AppendAsync(string owner, Guid id, int expectedCount, string question, string answer,
+        string? responseJson, DateTimeOffset now, CancellationToken ct) =>
         await context.Database.ExecuteSqlAsync($"""
             WITH updated AS (
                 UPDATE "Chats"
@@ -70,8 +95,8 @@ public sealed class ChatStore(AppDbContext context) : IChatStore
                   AND "TurnCount" = {expectedCount}
                 RETURNING "Id", "TurnCount"
             )
-            INSERT INTO "ChatTurns" ("ChatId", "Number", "Question", "Answer", "CreatedAt")
-            SELECT "Id", "TurnCount", {question}, {answer}, {now} FROM updated
+            INSERT INTO "ChatTurns" ("ChatId", "Number", "Question", "Answer", "CreatedAt", "Response")
+            SELECT "Id", "TurnCount", {question}, {answer}, {now}, CAST({responseJson} AS jsonb) FROM updated
             """, ct) == 1;
 
     public async Task<bool> DeleteAsync(string owner, Guid id, DateTimeOffset now, CancellationToken ct) =>

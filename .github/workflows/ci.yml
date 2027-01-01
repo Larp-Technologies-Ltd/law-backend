@@ -13,6 +13,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Test release receiver
+        run: bash deploy/test-release.sh
+      - name: Rehearse backup and restoration on isolated PostgreSQL
+        run: bash deploy/test-restore.sh
+
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "11.0.x"
@@ -78,6 +83,11 @@ jobs:
           test -n "$DEPLOY_HOST"
           cp deploy/docker-compose.production.yml "$RUNNER_TEMP/compose.yml"
           docker save "law-api:${GITHUB_SHA}" | gzip -1 > "$RUNNER_TEMP/image.tar.gz"
+          main="$(git ls-remote --exit-code origin refs/heads/main)"
+          if [[ "${main%%[[:space:]]*}" != "$GITHUB_SHA" ]]; then
+            echo "Refusing deployment: main has advanced" >&2
+            exit 1
+          fi
           tar -C "$RUNNER_TEMP" -cf - compose.yml image.tar.gz |
             ssh -i "$HOME/.ssh/law-deploy" -o BatchMode=yes -o StrictHostKeyChecking=yes \
               -o ConnectTimeout=15 "samedy@${DEPLOY_HOST}" "deploy ${GITHUB_SHA}"

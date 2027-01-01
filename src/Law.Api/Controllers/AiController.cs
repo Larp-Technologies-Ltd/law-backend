@@ -21,6 +21,7 @@ public sealed class AiController(AIService ai, TimeProvider clock, IConfiguratio
     [ProducesResponseType<ApiError>(StatusCodes.Status429TooManyRequests)]
     [ProducesResponseType<ApiError>(StatusCodes.Status502BadGateway)]
     [ProducesResponseType<ApiError>(StatusCodes.Status503ServiceUnavailable)]
+    [ProducesResponseType<ApiError>(StatusCodes.Status504GatewayTimeout)]
     public async Task<ActionResult<AiAskResponse>> Ask(
         [FromBody] AiAskRequest request,
         CancellationToken cancellationToken = default)

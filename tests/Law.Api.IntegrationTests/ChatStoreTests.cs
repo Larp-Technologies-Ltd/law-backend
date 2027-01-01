@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Law.Application.Chats;
 using Law.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -12,6 +13,28 @@ public sealed class ChatStoreTests(LawApiFixture fixture) : IClassFixture<LawApi
     private static readonly AgentVersion Agent = new(new string('c', 64), "stub", "local", "documents,articles");
     private static readonly DateTimeOffset Now = new(2030, 1, 1, 12, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset Expires = Now.AddDays(1);
+
+    [Fact]
+    public async Task TurnsAsync_MixedHistory_PreservesResponseOnlyForMatchingPair()
+    {
+        await ResetAsync();
+        using var scope = fixture.Services.CreateScope();
+        IChatStore store = Store(scope);
+        var chat = await store.CreateAsync(Owner, "Mixed", Agent, Now, Expires, default);
+        const string json = """
+            {"choices":[{"message":{"content":"A2"}}],"sources":[{"title":"Code"}],
+             "claims":[{"text":"A2","citationIds":["12345678-1234-1234-1234-123456789012"]}],"disclaimer":"Notice"}
+            """;
+        Assert.True(await store.AppendAsync(Owner, chat.Id, 0, "Q1", "A1", Now, default));
+        Assert.True(await store.AppendAsync(Owner, chat.Id, 1, "Q2", "A2", json, Now, default));
+        Assert.False(await store.AppendAsync(Owner, chat.Id, 1, "stale", "ignored", "{}", Now, default));
+
+        var turns = await store.TurnsAsync(Owner, chat.Id, Now, 0, 10, default);
+        Assert.Equal(2, turns.Count);
+        Assert.Null(turns[0].Response);
+        var response = Assert.IsType<JsonElement>(turns[1].Response);
+        Assert.True(JsonElement.DeepEquals(JsonSerializer.Deserialize<JsonElement>(json), response));
+    }
 
     [Fact]
     public async Task AppendAsync_ConcurrentWritersWithSameCount_PersistsOnlyWinningPair()

@@ -20,10 +20,10 @@ Provision `~/law-backend/.env` outside Git, mode `0600`:
 LAW_DB_PASSWORD=<random-hex>
 AI__AccessKey=<random-hex-at-least-32-characters>
 AI__Provider=nvidia
-AI__DefaultModel=qwen/qwen4-35b-a3b
+AI__DefaultModel=nvidia/nemotron-3.5-lightning-30b-a3b
 AI__Nvidia__ApiKey=<nvidia-key>
 LAW_FRONTEND_ORIGIN=https://samedy.xyz
-# Pinned image for manual/Dockge compose runs; CI overrides it per deploy:
+# Managed by the receiver after readiness:
 LAW_IMAGE_TAG=<40-char SHA of the deployed image>
 ```
 
@@ -49,18 +49,26 @@ The server exposes the deployment directory to Dockge as a stack via a
 symlink: `/opt/stacks/law-backend -> ~/law-backend` (the Dockge container
 also mounts `/home/samedy`, so the link resolves inside it). Dockge can then
 show status, restart, stop and tail logs for the stack. Its deploy button
-recreates containers from the `LAW_IMAGE_TAG` pinned in `.env`. CI exports
-its own tag for the release and does not update `.env`. After a successful
-release, update the pinned tag to the deployed SHA before using any Dockge
-action that recreates containers. A stale pin can bring back an older API.
+recreates containers from the `LAW_IMAGE_TAG` pinned in `.env`. After local
+readiness the receiver atomically replaces this regular file (0600), updating
+the tag without printing configuration. Use one assignment per line. Avoid
+concurrent edits and Dockge actions during deployment or failure recovery.
 
 ## CI/CD
 
 `.github/workflows/ci.yml` runs tests and an image smoke test first; on a push
 to `main` or manual dispatch for `main`, it builds an image tagged by the
 40-character commit and sends it and the production Compose file via SSH.
-The server verifies the image exists, creates a `pg_dump` and checks its
-manifest before replacing a running deployment, then waits for `/health/ready`.
+Immediately before SSH, CI queries `refs/heads/main` and rejects stale SHAs
+or lookup errors. A push during transfer can still advance main.
+Only absence of `compose.yml`, project containers and `law-backend_law_data`
+allows an initial installation without a dump. Otherwise the receiver requires
+the existing Compose file and running Postgres with that volume mounted.
+It checks a nonempty `pg_dump` with `pg_restore --list` before starting the
+new image and waiting for `/health/ready`. For a stopped database, verify the
+volume and start only the existing database (`docker compose start postgres`)
+before retrying. Investigate missing files or volumes before recreating anything.
+Run `bash deploy/test-release.sh` locally for isolated fake-Docker checks.
 `/health` is liveness only; readiness checks Postgres connectivity. Startup
 currently performs migrations, so schema changes can delay startup. Review
 migrations and restore procedures before updating production.
@@ -116,15 +124,35 @@ by the tests in this repository.
 
 ## Operations and recovery
 
+Run `bash deploy/test-release.sh` for receiver failure scenarios and
+`bash deploy/test-restore.sh` to round-trip synthetic rows in an isolated
+PostgreSQL 17 container. The latter does not check production backups.
+
 Backups reside in `~/law-backend/backups/`; a pre-deploy backup is retained
 for every update. They contain database data and are not automatically pruned
 or copied off-host. Configure separate encrypted off-host backups and rehearse
 restores before relying on this in production.
 
-On a failed deployment, inspect `docker compose` logs and the retained backup.
-Do not blindly deploy an older image against a newer schema; restore the
-matching database backup and application image together, after confirming
-which data would be lost. A manifest check is not a full restore test.
+Each `backups/*.manifest` records UTC, target SHA, previous API container
+image reference and ID (or `none`), verified dump path and receiver status.
+`ready` covers local readiness and pinning only. Treat `failed` and interrupted
+`started`/`deploying` releases as requiring inspection. The matching
+`.previous.yml` is the old Compose file when available.
+
+1. In `~/law-backend`, suspend deployments, stop writes and inspect local
+   logs. Stop the API (`docker compose stop api`) and preserve the current
+   database separately. A failed startup may already have migrated it.
+2. Restore the indicated dump into an empty isolated database with
+   `pg_restore --exit-on-error -U law -d law` and verify data and schema.
+   A list check alone cannot prove recoverability. If the dump or previous
+   image is absent, locate a known-good pair before proceeding.
+3. After approval of any data loss, restore the verified dump into a clean
+   production database with the API stopped. Restore the matching Compose
+   file and compatible secrets. Verify `docker image inspect --format
+   '{{.Id}}' <previous_image>` matches `previous_id`, set `LAW_IMAGE_TAG`
+   to that image's tag in `.env` and unset any shell override.
+4. Run `docker compose up -d`, check `/health/ready` and representative reads
+   before resuming traffic and deployments.
 
 The initial official-document dataset is imported separately using
 `tools/legal-import/README.md`; it is not embedded in an image or automatically

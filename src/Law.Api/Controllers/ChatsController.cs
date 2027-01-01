@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using Law.Api.Contracts;
 using Law.Api.Middleware;
 using Law.Application.AIGateway;
@@ -59,6 +60,8 @@ public sealed class ChatsController(ChatService chats, AIService ai, TimeProvide
         await chats.DeleteAsync(Owner, id, ct) ? NoContent() : NotFound();
 
     [HttpPost("{id:guid}/ask", Name = "AskInPrivateChat"), RequireAiKey, EnableRateLimiting("ai")]
+    [ProducesResponseType<AiAskResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ApiError>(StatusCodes.Status504GatewayTimeout)]
     public async Task<ActionResult<AiAskResponse>> Ask(Guid id, ChatQuestion request, CancellationToken ct)
     {
         var language = AIRequest.NormalizeInterfaceLanguage(request.InterfaceLanguage) ?? Request.Preferred();
@@ -86,7 +89,8 @@ public sealed class ChatsController(ChatService chats, AIService ai, TimeProvide
             if (result is null)
                 return NotFound(new ApiError(AiResponseMapper.NoDocuments(language), 404));
             var response = AiResponseMapper.Map(result, input!, clock.GetUtcNow());
-            if (!await chats.AppendAsync(owner, chat, question, response.Choices[0].Message.Content, ct))
+            var snapshot = JsonSerializer.Serialize(response, JsonSerializerOptions.Web);
+            if (!await chats.AppendAsync(owner, chat, question, response.Choices[0].Message.Content, snapshot, ct))
                 return Conflict(new ApiError(language.Pick("Chat changed. Reload before retrying.",
                     "Чат змінився. Оновіть сторінку.", "Чат изменился. Обновите страницу."), 409));
             return Ok(response);

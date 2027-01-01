@@ -41,9 +41,12 @@ public sealed class AgentNetwork(TimeProvider clock)
         {
             var now = clock.GetUtcNow();
             bool Alive(DateTimeOffset time) => now - time < HeartbeatLifetime;
-            return new(heartbeats.Count > 0, heartbeats.Count > 0 && heartbeats.Values.Any(t => !Alive(t)),
-                heartbeats.TryGetValue("orchestrator", out var router) && Alive(router),
-                heartbeats.Count(x => x.Key != "orchestrator" && Alive(x.Value)));
+            var routerSeen = heartbeats.TryGetValue("orchestrator", out var router);
+            var routerAlive = routerSeen && Alive(router);
+            var agents = heartbeats.Count(x => x.Key != "orchestrator" && Alive(x.Value));
+            var agentSeen = heartbeats.Count > (routerSeen ? 1 : 0);
+            var stale = (routerSeen && !routerAlive) || (agentSeen && agents == 0);
+            return new(heartbeats.Count > 0, stale, routerAlive, agents);
         }
     }
 
@@ -100,6 +103,16 @@ public sealed class AgentNetwork(TimeProvider clock)
             if (entry.Decision is null || entry.Consumed) return (ConsentResult.Conflict, null);
             entry.Consumed = true;
             return (ConsentResult.Success, new(entry.Decision, entry.Request));
+        }
+    }
+
+    public int PurgeExpired()
+    {
+        lock (gate)
+        {
+            var before = consents.Count;
+            Cleanup(clock.GetUtcNow());
+            return before - consents.Count;
         }
     }
 

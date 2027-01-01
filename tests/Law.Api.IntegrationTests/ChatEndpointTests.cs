@@ -139,6 +139,8 @@ public sealed class ChatEndpointTests(LawApiFixture fixture) : IClassFixture<Law
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var result = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal(document.Id, result.GetProperty("sources")[0].GetProperty("documentId").GetGuid());
+        Assert.Equal(JsonValueKind.Array, result.GetProperty("claims").ValueKind);
+        Assert.False(string.IsNullOrWhiteSpace(result.GetProperty("disclaimer").GetString()));
         var answer = result.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString();
         Assert.False(string.IsNullOrWhiteSpace(answer));
 
@@ -158,9 +160,30 @@ public sealed class ChatEndpointTests(LawApiFixture fixture) : IClassFixture<Law
         Assert.Equal(1, turn.GetProperty("number").GetInt32());
         Assert.Equal(request.question, turn.GetProperty("question").GetString());
         Assert.Equal(answer, turn.GetProperty("answer").GetString());
+        Assert.True(JsonElement.DeepEquals(result, turn.GetProperty("response")));
         Assert.True(turn.GetProperty("createdAt").GetDateTimeOffset() >=
             detail.GetProperty("chat").GetProperty("createdAt").GetDateTimeOffset());
         Assert.Equal(HttpStatusCode.NoContent, (await owner.DeleteAsync(path)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Read_LegacyTurn_ReturnsExplicitNullResponseAndOriginalAnswer()
+    {
+        using var factory = CreateFactory();
+        using var owner = CreateUser(factory);
+        var chat = await CreateChatAsync(owner);
+        var id = chat.GetProperty("id").GetGuid();
+        await fixture.SeedAsync(db => db.Database.ExecuteSqlAsync($"""
+            UPDATE "Chats" SET "TurnCount" = 1 WHERE "Id" = {id};
+            INSERT INTO "ChatTurns" ("ChatId", "Number", "Question", "Answer", "CreatedAt")
+            SELECT "Id", 1, 'Old question', 'Old answer', "CreatedAt" FROM "Chats" WHERE "Id" = {id};
+            """));
+
+        var detail = await GetAsync(owner, $"{Chats}/{id}");
+        var turn = Assert.Single(detail.GetProperty("turns").EnumerateArray());
+        Assert.Equal("Old question", turn.GetProperty("question").GetString());
+        Assert.Equal("Old answer", turn.GetProperty("answer").GetString());
+        Assert.Equal(JsonValueKind.Null, turn.GetProperty("response").ValueKind);
     }
 
     [Fact]
@@ -206,6 +229,8 @@ public sealed class ChatEndpointTests(LawApiFixture fixture) : IClassFixture<Law
             Assert.Equal(i + 1, turns[i].GetProperty("number").GetInt32());
             Assert.Equal(history[2 * i].Content, turns[i].GetProperty("question").GetString());
             Assert.Equal(history[2 * i + 1].Content, turns[i].GetProperty("answer").GetString());
+            var choice = turns[i].GetProperty("response").GetProperty("choices")[0];
+            Assert.Equal(history[2 * i + 1].Content, choice.GetProperty("message").GetProperty("content").GetString());
         }
     }
 

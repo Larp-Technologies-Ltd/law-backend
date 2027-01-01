@@ -48,10 +48,10 @@ public sealed class ChatService(IChatStore store, ChatPolicy policy, TimeProvide
         if (includeHistory && chat.TurnCount > 0)
         {
             const int maxTurns = 8;
-            var turns = await store.TurnsAsync(owner, chat.Id, clock.GetUtcNow(),
-                Math.Max(0, chat.TurnCount - maxTurns), maxTurns, ct);
+            var turns = await store.ContextAsync(owner, chat.Id, clock.GetUtcNow(),
+                chat.TurnCount, maxTurns, ct);
             var budget = AIRequest.MaxTotalContentLength - question.Length;
-            foreach (var turn in turns.Reverse())
+            foreach (var turn in turns)
             {
                 budget -= turn.Question.Length + turn.Answer.Length;
                 if (budget < 0)
@@ -67,4 +67,8 @@ public sealed class ChatService(IChatStore store, ChatPolicy policy, TimeProvide
 
     public Task<bool> AppendAsync(string owner, ChatSummary chat, string question, string answer, CancellationToken ct) =>
         store.AppendAsync(owner, chat.Id, chat.TurnCount, question, answer, clock.GetUtcNow(), ct);
+
+    public Task<bool> AppendAsync(string owner, ChatSummary chat, string question, string answer,
+        string responseJson, CancellationToken ct) =>
+        store.AppendAsync(owner, chat.Id, chat.TurnCount, question, answer, responseJson, clock.GetUtcNow(), ct);
 }

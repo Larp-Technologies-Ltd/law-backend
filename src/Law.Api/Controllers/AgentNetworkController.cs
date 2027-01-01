@@ -11,13 +11,13 @@ public sealed record AgentNetworkStatus(string Name, string Status, int AgentCou
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? ErrorMessage);
 
 [ApiController]
-public sealed class AgentNetworkController(AgentNetwork network, IConfiguration config) : ControllerBase
+public sealed class AgentNetworkController(AgentNetwork network, BridgePolicy? policy = null) : ControllerBase
 {
     [HttpGet("api/agents/status", Name = "GetAgentNetworkStatus"), AllowAnonymous]
     [ProducesResponseType<AgentNetworkStatus>(200)]
     public ActionResult<AgentNetworkStatus> Status(CancellationToken ct)
     {
-        if (!config.GetValue<bool>("Bridge:Enabled"))
+        if (policy is null)
             return Ok(new AgentNetworkStatus("Meridian", "not-loaded", 0, "orchestrator", null));
         var snapshot = network.Status(ct);
         var status = snapshot.RouterAlive && snapshot.AgentCount > 0 ? "ready"

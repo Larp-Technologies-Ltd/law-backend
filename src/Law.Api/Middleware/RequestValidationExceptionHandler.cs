@@ -19,6 +19,9 @@ public sealed class RequestValidationExceptionHandler : IExceptionHandler
                 (429, code.Pick("AI provider request limit reached. Try again later.",
                     "Вичерпано ліміт запитів до ШІ. Спробуйте пізніше.",
                     "Достигнут лимит запросов к ИИ. Попробуйте позже.")),
+            HttpRequestException { StatusCode: System.Net.HttpStatusCode.GatewayTimeout } =>
+                (504, code.Pick("AI provider timed out.", "Час очікування відповіді ШІ вичерпано.",
+                    "Истекло время ожидания ответа ИИ.")),
             HttpRequestException => (502, code.Pick("AI provider error.", "Помилка AI-провайдера.", "Ошибка внешнего AI-провайдера.")),
             _ => (0, "")
         };

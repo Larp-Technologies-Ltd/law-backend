@@ -13,8 +13,14 @@ public interface IChatStore
     Task<IReadOnlyList<ChatTurn>> TurnsAsync(
         string owner, Guid id, DateTimeOffset now, int offset, int limit, CancellationToken ct);
 
+    Task<IReadOnlyList<ChatContextTurn>> ContextAsync(
+        string owner, Guid id, DateTimeOffset now, int throughNumber, int limit, CancellationToken ct);
+
     Task<bool> AppendAsync(
         string owner, Guid id, int expectedCount, string question, string answer, DateTimeOffset now, CancellationToken ct);
+
+    Task<bool> AppendAsync(string owner, Guid id, int expectedCount, string question, string answer,
+        string? responseJson, DateTimeOffset now, CancellationToken ct);
 
     Task<bool> DeleteAsync(string owner, Guid id, DateTimeOffset now, CancellationToken ct);
 

@@ -118,6 +118,38 @@ public sealed class MigrationTests(LawApiFixture fixture) : IClassFixture<LawApi
         await ResetCurrentSchemaAsync();
     }
 
+    [Fact]
+    public async Task ChatSnapshots_PreserveLegacyRowsAndBlockLossyRollback()
+    {
+        await fixture.ResetDatabaseAsync();
+        using var scope = fixture.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var migrator = db.GetService<IMigrator>();
+        const string previous = "20270101000100_AgentBridge";
+        await migrator.MigrateAsync(previous);
+        var id = Guid.NewGuid();
+        await db.Database.ExecuteSqlAsync($"""
+            INSERT INTO "AgentVersions" VALUES ('old','stub','stub','documents');
+            INSERT INTO "Chats" VALUES ({id},'owner','Legacy','old',now(),now()+interval '1 day',1);
+            INSERT INTO "ChatTurns" VALUES ({id},1,'Q','A',now());
+            """);
+        await migrator.MigrateAsync();
+        var store = new Law.Infrastructure.Persistence.ChatStore(db);
+        var legacy = Assert.Single(await store.TurnsAsync("owner", id, DateTimeOffset.UtcNow, 0, 2, default));
+        Assert.Null(legacy.Response);
+        Assert.Equal("A", legacy.Answer);
+        await migrator.MigrateAsync(previous);
+        await migrator.MigrateAsync();
+        await Assert.ThrowsAsync<PostgresException>(() =>
+            store.AppendAsync("owner", id, 1, "Q", "A", "[]", DateTimeOffset.UtcNow, default));
+        Assert.True(await store.AppendAsync("owner", id, 1, "Q", "A", "{}", DateTimeOffset.UtcNow, default));
+        var error = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(previous));
+        Assert.Contains("Rollback would discard chat response snapshots", error.MessageText);
+        Assert.True(await store.DeleteAsync("owner", id, DateTimeOffset.UtcNow, default));
+        await db.Database.ExecuteSqlRawAsync("""DELETE FROM "AgentVersions" WHERE "Id" = 'old'""");
+        await fixture.ResetDatabaseAsync();
+    }
+
     private async Task ResetCurrentSchemaAsync()
     {
         await fixture.ResetDatabaseAsync();
