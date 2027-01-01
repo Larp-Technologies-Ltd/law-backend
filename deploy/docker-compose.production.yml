@@ -9,7 +9,7 @@ services:
       ASPNETCORE_URLS: http://+:8080
       ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=law;Username=law;Password=${LAW_DB_PASSWORD:?Set LAW_DB_PASSWORD};Maximum Pool Size=60
       AI__Provider: ${AI__Provider:-stub}
-      AI__DefaultModel: ${AI__DefaultModel:-stub}
+      AI__DefaultModel: ${AI__DefaultModel:-nvidia/nemotron-3.5-lightning-30b-a3b}
       AI__Nvidia__ApiKey: ${AI__Nvidia__ApiKey:-}
       AI__AccessKey: ${AI__AccessKey:?Set AI__AccessKey}
       Chats__Enabled: ${Chats__Enabled:-false}
@@ -26,6 +26,23 @@ services:
         condition: service_healthy
     restart: unless-stopped
     read_only: true
+    # AI answers may run for the full 110s provider budget; let in-flight
+    # requests finish before Docker escalates to SIGKILL on redeploy.
+    stop_grace_period: 120s
+    mem_limit: 384m
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -c
+        - |
+          exec 3<>/dev/tcp/127.0.0.1/8080 &&
+          printf 'GET /health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          head -1 <&3 | grep -q ' 200'
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     tmpfs:
       - /tmp
     cap_drop:
@@ -51,6 +68,7 @@ services:
       timeout: 5s
       retries: 12
     restart: unless-stopped
+    mem_limit: 512m
     logging:
       driver: json-file
       options:
