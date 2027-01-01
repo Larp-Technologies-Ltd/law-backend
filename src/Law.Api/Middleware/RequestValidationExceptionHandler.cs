@@ -15,6 +15,10 @@ public sealed class RequestValidationExceptionHandler : IExceptionHandler
             RequestValidationException validation => (400,
                 new ValidationFailure(validation.Field, validation.Error, validation.Limit).ToApiError(code).Message),
             ArgumentException => (400, code.Pick("Invalid request.", "Некоректний запит.", "Некорректный запрос.")),
+            HttpRequestException { StatusCode: System.Net.HttpStatusCode.TooManyRequests } =>
+                (429, code.Pick("AI provider request limit reached. Try again later.",
+                    "Вичерпано ліміт запитів до ШІ. Спробуйте пізніше.",
+                    "Достигнут лимит запросов к ИИ. Попробуйте позже.")),
             HttpRequestException => (502, code.Pick("AI provider error.", "Помилка AI-провайдера.", "Ошибка внешнего AI-провайдера.")),
             _ => (0, "")
         };

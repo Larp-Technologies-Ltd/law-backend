@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Text;
 using Law.Application.AIGateway;
 using Law.Application.Library;
@@ -129,6 +130,115 @@ public sealed class NvidiaGatewayTests
         var result = await gateway.GenerateAsync(AIRequest.Create([new AIMessage("user", "Q")]),
             [new RetrievedSource(document, "Document text")]);
         Assert.Null(result.Answer);
+    }
+
+    [Fact]
+    public async Task Generate_RetriesRateLimitWithSamePayloadAndReturnsAnswer()
+    {
+        var document = LegalDocument.Create("Law", Country.Create("Country", "UA"), Topic.Create("Topic"), "Code");
+        var handler = new SequenceHandler(
+            () => new HttpResponseMessage(HttpStatusCode.TooManyRequests),
+            () => new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(ResponseBody(document.Id, ""), Encoding.UTF8, "application/json")
+            });
+        using var client = new HttpClient(handler) { BaseAddress = new Uri("https://example.com/v1/") };
+        var gateway = new NvidiaAIGateway(client, "test-key");
+
+        var result = await gateway.GenerateAsync(AIRequest.Create([new AIMessage("user", "Q")], model: "test/model"),
+            [new RetrievedSource(document, "Document text")]);
+
+        Assert.Equal("Answer from source", result.Answer!.Text);
+        Assert.Equal(2, handler.Bodies.Count);
+        Assert.Equal(handler.Bodies[0], handler.Bodies[1]);
+        Assert.All(handler.Authorizations, authorization => Assert.Equal("Bearer test-key", authorization));
+    }
+
+    [Fact]
+    public async Task Generate_StopsAfterFourRateLimits()
+    {
+        var handler = new SequenceHandler(Enumerable.Range(0, 4)
+            .Select(_ => (Func<HttpResponseMessage>)(() => new HttpResponseMessage(HttpStatusCode.TooManyRequests)))
+            .ToArray());
+        using var client = new HttpClient(handler) { BaseAddress = new Uri("https://example.com/v1/") };
+        var gateway = new NvidiaAIGateway(client, "test-key");
+
+        var error = await Assert.ThrowsAsync<HttpRequestException>(() =>
+            gateway.GenerateAsync(AIRequest.Create([new AIMessage("user", "Q")]), []));
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, error.StatusCode);
+        Assert.Equal(4, handler.Bodies.Count);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Generate_DoesNotRetryWhenRetryAfterExceedsBudget(bool useDate)
+    {
+        var handler = new SequenceHandler(() =>
+        {
+            var response = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+            response.Headers.RetryAfter = useDate
+                ? new RetryConditionHeaderValue(DateTimeOffset.UtcNow.AddSeconds(60))
+                : new RetryConditionHeaderValue(TimeSpan.FromSeconds(60));
+            return response;
+        });
+        using var client = new HttpClient(handler) { BaseAddress = new Uri("https://example.com/v1/") };
+        var gateway = new NvidiaAIGateway(client, "test-key");
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+
+        var error = await Assert.ThrowsAsync<HttpRequestException>(() =>
+            gateway.GenerateAsync(AIRequest.Create([new AIMessage("user", "Q")]), [], timeout.Token));
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, error.StatusCode);
+        Assert.Single(handler.Bodies);
+    }
+
+    [Fact]
+    public async Task Generate_CancellationDuringBackoffStopsRetry()
+    {
+        var handler = new SequenceHandler(() => new HttpResponseMessage(HttpStatusCode.TooManyRequests));
+        using var client = new HttpClient(handler) { BaseAddress = new Uri("https://example.com/v1/") };
+        var gateway = new NvidiaAIGateway(client, "test-key");
+        using var cancellation = new CancellationTokenSource();
+
+        var pending = gateway.GenerateAsync(AIRequest.Create([new AIMessage("user", "Q")]), [], cancellation.Token);
+        await handler.FirstRequest.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        cancellation.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
+        Assert.Single(handler.Bodies);
+    }
+
+    [Fact]
+    public async Task Generate_DoesNotRetryServerError()
+    {
+        var handler = new SequenceHandler(() => new HttpResponseMessage(HttpStatusCode.InternalServerError));
+        using var client = new HttpClient(handler) { BaseAddress = new Uri("https://example.com/v1/") };
+        var gateway = new NvidiaAIGateway(client, "test-key");
+
+        var error = await Assert.ThrowsAsync<HttpRequestException>(() =>
+            gateway.GenerateAsync(AIRequest.Create([new AIMessage("user", "Q")]), []));
+
+        Assert.Equal(HttpStatusCode.InternalServerError, error.StatusCode);
+        Assert.Single(handler.Bodies);
+    }
+
+    private sealed class SequenceHandler(params Func<HttpResponseMessage>[] responses) : HttpMessageHandler
+    {
+        public List<string> Bodies { get; } = [];
+        public List<string?> Authorizations { get; } = [];
+        public TaskCompletionSource FirstRequest { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Bodies.Add(await request.Content!.ReadAsStringAsync(cancellationToken));
+            Authorizations.Add(request.Headers.Authorization?.ToString());
+            FirstRequest.TrySetResult();
+            if (Bodies.Count > responses.Length)
+                throw new InvalidOperationException("Unexpected extra provider request.");
+            return responses[Bodies.Count - 1]();
+        }
     }
 
     internal static string ResponseBody(Guid id, string usageProperty)

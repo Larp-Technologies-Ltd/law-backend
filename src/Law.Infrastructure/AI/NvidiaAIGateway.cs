@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -41,10 +42,7 @@ public sealed class NvidiaAIGateway(HttpClient client, string apiKey) : IAIGatew
         messages.AddRange(request.Messages.Where(message => message.Role is "user" or "assistant")
             .Select(message => (object)new { role = message.Role, content = message.Content }));
 
-        using var httpRequest = new HttpRequestMessage(HttpMethod.Post, "chat/completions");
-        httpRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
-        httpRequest.Content = JsonContent.Create(new { model = request.Model, messages, max_tokens = 1024, stream = false });
-        using var response = await SendAsync(httpRequest, cancellationToken);
+        using var response = await SendWithRetryAsync(request.Model, messages, cancellationToken);
         if (!response.IsSuccessStatusCode)
             throw new HttpRequestException($"NVIDIA API returned HTTP {(int)response.StatusCode}.", null, response.StatusCode);
 
@@ -86,6 +84,34 @@ public sealed class NvidiaAIGateway(HttpClient client, string apiKey) : IAIGatew
             {
                 throw new HttpRequestException("AI returned unverifiable source references.", exception);
             }
+        }
+    }
+
+    private async Task<HttpResponseMessage> SendWithRetryAsync(
+        string model, List<object> messages, CancellationToken cancellationToken)
+    {
+        var totalDelay = TimeSpan.Zero;
+        for (var attempt = 0; ; attempt++)
+        {
+            using var httpRequest = new HttpRequestMessage(HttpMethod.Post, "chat/completions");
+            httpRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
+            httpRequest.Content = JsonContent.Create(new { model, messages, max_tokens = 1024, stream = false });
+            var response = await SendAsync(httpRequest, cancellationToken);
+            if (response.StatusCode != HttpStatusCode.TooManyRequests || attempt == 3)
+                return response;
+
+            var delay = TimeSpan.FromMilliseconds((1 << attempt) * 1000 + Random.Shared.Next(201));
+            var retryAfter = response.Headers.RetryAfter;
+            var serverDelay = retryAfter?.Delta
+                ?? (retryAfter?.Date is { } date ? date - DateTimeOffset.UtcNow : TimeSpan.Zero);
+            if (serverDelay > delay)
+                delay = serverDelay;
+            if (delay > TimeSpan.FromSeconds(15) - totalDelay)
+                return response;
+
+            response.Dispose();
+            totalDelay += delay;
+            await Task.Delay(delay, cancellationToken);
         }
     }
 
