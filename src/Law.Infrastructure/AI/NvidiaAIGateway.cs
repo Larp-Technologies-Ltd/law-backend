@@ -45,7 +45,9 @@ public sealed class NvidiaAIGateway(HttpClient client, string apiKey) : IAIGatew
         messages.AddRange(request.Messages.Where(message => message.Role is "user" or "assistant")
             .Select(message => (object)new { role = message.Role, content = message.Content }));
 
-        using var response = await SendWithinBudgetAsync(request.Model, messages, cancellationToken);
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        budget.CancelAfter(TimeSpan.FromSeconds(110));
+        using var response = await SendWithinBudgetAsync(request.Model, messages, cancellationToken, budget.Token);
         if (!response.IsSuccessStatusCode)
             throw new HttpRequestException($"NVIDIA API returned HTTP {(int)response.StatusCode}.", null, response.StatusCode);
 
@@ -54,9 +56,13 @@ public sealed class NvidiaAIGateway(HttpClient client, string apiKey) : IAIGatew
         {
             if (response.Content.Headers.ContentLength > MaxResponseBytes)
                 throw new InvalidOperationException("Provider response exceeds the size limit.");
-            await response.Content.LoadIntoBufferAsync(MaxResponseBytes, cancellationToken);
+            await response.Content.LoadIntoBufferAsync(MaxResponseBytes, budget.Token);
             json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(cancellationToken),
                 cancellationToken: cancellationToken);
+        }
+        catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new HttpRequestException("AI provider timed out.", ex, HttpStatusCode.GatewayTimeout);
         }
         catch (Exception exception) when (exception is JsonException or InvalidOperationException)
         {
@@ -94,13 +100,11 @@ public sealed class NvidiaAIGateway(HttpClient client, string apiKey) : IAIGatew
     }
 
     private async Task<HttpResponseMessage> SendWithinBudgetAsync(
-        string model, List<object> messages, CancellationToken ct)
+        string model, List<object> messages, CancellationToken ct, CancellationToken budget)
     {
-        using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        budget.CancelAfter(TimeSpan.FromSeconds(110));
         try
         {
-            return await SendWithRetryAsync(model, messages, budget.Token);
+            return await SendWithRetryAsync(model, messages, budget);
         }
         catch (OperationCanceledException ex) when (!ct.IsCancellationRequested)
         {
@@ -117,7 +121,7 @@ public sealed class NvidiaAIGateway(HttpClient client, string apiKey) : IAIGatew
             using var httpRequest = new HttpRequestMessage(HttpMethod.Post, "chat/completions");
             httpRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
             httpRequest.Content = JsonContent.Create(new { model, messages, max_tokens = 1024, stream = false });
-            var response = await client.SendAsync(httpRequest, cancellationToken);
+            var response = await client.SendAsync(httpRequest, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
             if (response.StatusCode != HttpStatusCode.TooManyRequests || attempt == 3)
                 return response;
 

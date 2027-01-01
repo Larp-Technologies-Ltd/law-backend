@@ -10,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.AspNetCore.Mvc;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Services.Configure<HostOptions>(options => options.ShutdownTimeout = TimeSpan.FromSeconds(115));
 
 var accessKey = builder.Configuration["AI:AccessKey"];
 if (builder.Environment.IsProduction() && (string.IsNullOrWhiteSpace(accessKey) || accessKey.Length < 32))

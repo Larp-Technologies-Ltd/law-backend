@@ -244,9 +244,10 @@ public sealed class NvidiaGatewayTests
     public async Task Generate_RejectsOversizedStreamWithoutDeclaredLength()
     {
         var document = LegalDocument.Create("Law", Country.Create("Country", "UA"), Topic.Create("Topic"), "Code");
+        var stream = new UnknownLengthStream(new byte[2 * NvidiaAIGateway.MaxResponseBytes]);
         var handler = new SequenceHandler(() => new HttpResponseMessage(HttpStatusCode.OK)
         {
-            Content = new StreamContent(new MemoryStream(new byte[NvidiaAIGateway.MaxResponseBytes + 1]))
+            Content = new StreamContent(stream, 8192)
         });
         using var client = new HttpClient(handler) { BaseAddress = new Uri("https://example.com/v1/") };
         var gateway = new NvidiaAIGateway(client, "test-key");
@@ -254,6 +255,24 @@ public sealed class NvidiaGatewayTests
         await Assert.ThrowsAsync<HttpRequestException>(() =>
             gateway.GenerateAsync(AIRequest.Create([new AIMessage("user", "Q")]),
                 [new RetrievedSource(document, "Document text")]));
+        Assert.InRange(stream.BytesRead, NvidiaAIGateway.MaxResponseBytes + 1,
+            NvidiaAIGateway.MaxResponseBytes + 8192);
+    }
+
+    private sealed class UnknownLengthStream(byte[] contents) : MemoryStream(contents)
+    {
+        public override bool CanSeek => false;
+        public int BytesRead { get; private set; }
+
+        public override async Task CopyToAsync(Stream destination, int bufferSize, CancellationToken ct)
+        {
+            var buffer = new byte[bufferSize];
+            while (await ReadAsync(buffer, ct) is var count && count > 0)
+            {
+                BytesRead += count;
+                await destination.WriteAsync(buffer.AsMemory(0, count), ct);
+            }
+        }
     }
 
     private sealed class SequenceHandler(params Func<HttpResponseMessage>[] responses) : HttpMessageHandler
