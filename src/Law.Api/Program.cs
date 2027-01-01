@@ -27,6 +27,9 @@ builder.Services.AddInfrastructure(connectionString,
 builder.Services.AddControllers();
 var chatsEnabled = builder.Services.AddAgentFeatures(builder.Configuration);
 var bridgeEnabled = builder.Services.AddBridgeFeatures(builder.Configuration);
+builder.Services.AddSingleton<AgentNetwork>();
+builder.Services.AddControllers(options => options.Conventions.Add(
+    new NetworkRoutes(bridgeEnabled, chatsEnabled)));
 if (bridgeEnabled)
 {
     builder.Services.AddScoped<IBridgeStore, BridgeStore>();
@@ -37,6 +40,12 @@ builder.Services.AddOpenApi(options =>
 {
     options.AddOperationTransformer((operation, _, _) =>
     {
+        if (operation.OperationId == "CompareCyberLaws")
+        {
+            foreach (var parameter in operation.Parameters ?? [])
+                if (parameter is OpenApiParameter { In: ParameterLocation.Query, Name: "first" or "second" } country)
+                    country.Required = true;
+        }
         if (operation.OperationId is "ListLegalGlossaryTerms" or "GetLegalGlossaryTerm")
         {
             foreach (var parameter in operation.Parameters ?? [])
@@ -91,7 +100,10 @@ builder.Services.AddOpenApi(options =>
                 const string bearer = "ChatBearer";
                 document.Components.SecuritySchemes[bearer] = new OpenApiSecurityScheme
                     { Type = SecuritySchemeType.Http, Scheme = "bearer", BearerFormat = "JWT" };
-                foreach (var (route, item) in document.Paths.Where(p => p.Key.StartsWith("/api/chats", StringComparison.Ordinal)))
+                if (document.Paths.TryGetValue("/api/bridge/consents", out var create))
+                    create.Operations![HttpMethod.Post].Security![0][new OpenApiSecuritySchemeReference(bearer, document)] = [];
+                foreach (var (route, item) in document.Paths.Where(p => p.Key.StartsWith("/api/chats", StringComparison.Ordinal)
+                    || p.Key.StartsWith("/api/agents/consents", StringComparison.Ordinal)))
                 {
                     if (item.Operations is null)
                         continue;
@@ -188,7 +200,8 @@ app.UseStatusCodePages(async context =>
 });
 app.Use(async (context, next) =>
 {
-    if (context.Request.Path.StartsWithSegments("/api/chats") || context.Request.Path.StartsWithSegments("/api/bridge"))
+    if (context.Request.Path.StartsWithSegments("/api/chats") || context.Request.Path.StartsWithSegments("/api/bridge")
+        || context.Request.Path.StartsWithSegments("/api/agents"))
         context.Response.Headers.CacheControl = "private, no-store";
     await next();
 });

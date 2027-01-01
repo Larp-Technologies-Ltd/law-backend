@@ -25,7 +25,9 @@ public sealed class DocumentsController(DocumentService documents) : ControllerB
             return BadRequest(error.ToApiError(code));
         var result = await documents.GetDocumentsAsync(filter!, pagination!, cancellationToken);
         return Ok(result with { Items = result.Items.Select(d => d with
-            { Country = d.Country.Localize(code), Topic = d.Topic.Localize(code) }).ToArray() });
+            { Country = d.Country.Localize(code), Topic = d.Topic.Localize(code),
+                DisplayTitle = DocumentDescriptions.DisplayTitle(d.Title, code),
+                Description = DocumentDescriptions.Localize(d.Description, code) }).ToArray() });
     }
 
     [HttpGet("{id:guid}", Name = "GetLegalDocumentRevision")]
@@ -38,6 +40,8 @@ public sealed class DocumentsController(DocumentService documents) : ControllerB
             return BadRequest(error.ToApiError(code));
         var document = await documents.GetDocumentByIdAsync(id, cancellationToken);
         return document is null ? NotFound() : Ok(document with
-            { Country = document.Country.Localize(code), Topic = document.Topic.Localize(code) });
+            { Country = document.Country.Localize(code), Topic = document.Topic.Localize(code),
+                DisplayTitle = DocumentDescriptions.DisplayTitle(document.Title, code),
+                Description = DocumentDescriptions.Localize(document.Description, code) });
     }
 }

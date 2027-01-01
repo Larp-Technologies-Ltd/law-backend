@@ -239,6 +239,12 @@ python3 tools/legal-import/import_articles.py tools/legal-import/data/ua-luna-ar
 термина по статьям 75 и 140 из исторического снимка КСУ. Оба манифеста
 ссылаются на украинскую публикацию.
 
+`data/ua-glossary-translations.json` дополняет `ua-glossary.json` и
+`ua-glossary-2939.json` английскими и русскими переводами десяти определений.
+Это редакционные переводы. Оригинал на украинском доступен с `language=uk`.
+Для проверки до импорта выполните
+`python3 tools/legal-import/import_glossary.py tools/legal-import/data/ua-glossary-translations.json`.
+
 ```sh
 python3 tools/legal-import/import_legal.py --country UA --from-dir "$HOME/law-snapshot"
 python3 tools/legal-import/import_glossary.py tools/legal-import/data/ua-glossary.json

@@ -132,6 +132,11 @@ class Smoke:
     def run(self):
         self.check("/health")
         self.check("/health/ready")
+        self.check("/api/cyber/comparison?first=DE&second=US",
+                   lambda data: data["first"]["code"] == "DE" and data["second"]["code"] == "US"
+                   and len(data["rows"]) == 5 and all(
+                       row[side]["summary"] and row[side]["sourceUrl"].startswith("https://")
+                       for row in data["rows"] for side in ("first", "second")))
         self.check("/openapi/v1.json", lambda data: isinstance(data["paths"], dict) and bool(data["paths"]))
         self.check("/api/trusted-sources/UA", lambda data: isinstance(data, list) and bool(data)
                    and all(urlsplit(item["url"]).hostname in ("ccu.gov.ua", "zakon.rada.gov.ua", "minjust.gov.ua") for item in data))

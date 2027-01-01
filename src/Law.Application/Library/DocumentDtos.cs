@@ -31,6 +31,8 @@ public sealed record DocumentListItemDto(
     CountryDto Country,
     TopicDto Topic)
 {
+    public string DisplayTitle { get; init; } = Title;
+
     public Guid ActId { get; init; } = Id;
 
     public int Version { get; init; } = 1;
@@ -49,6 +51,8 @@ public sealed record DocumentDetailsDto(
     TopicDto Topic,
     IReadOnlyList<LawSourceDto> LawSources)
 {
+    public string DisplayTitle { get; init; } = Title;
+
     public Guid ActId { get; init; } = Id;
 
     public int Version { get; init; } = 1;

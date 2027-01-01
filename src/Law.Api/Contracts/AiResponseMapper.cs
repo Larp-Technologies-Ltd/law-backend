@@ -58,7 +58,7 @@ internal static class AiResponseMapper
                 citation.Excerpt,
                 "наша база",
                 citation.LegalDocument.AdoptedAt,
-                citation.LegalDocument.Description,
+                DocumentDescriptions.Localize(citation.LegalDocument.Description, language),
                 citation.LegalDocument.LawSources.Select(source => source.Url)
                     .Distinct(StringComparer.Ordinal).OrderBy(url => url, StringComparer.Ordinal).ToArray())
                 {

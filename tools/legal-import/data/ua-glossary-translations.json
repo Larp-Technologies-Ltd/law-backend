@@ -1,0 +1,182 @@
+[
+  {
+    "country": "UA",
+    "countryName": "Украина",
+    "language": "en",
+    "term": "Verkhovna Rada of Ukraine",
+    "definition": "The sole body of legislative power in Ukraine is the parliament—the Verkhovna Rada of Ukraine.",
+    "sourceUrl": "https://ccu.gov.ua/sites/default/files/konstytuciya_ukrayiny_0.pdf",
+    "sourceReference": "Constitution of Ukraine, Article 75. Historical snapshot of the Constitutional Court of Ukraine publication (PDF). The latest date in the list of amendments is 2019-09-03. The provision's current validity has not been verified."
+  },
+  {
+    "country": "UA",
+    "countryName": "Украина",
+    "language": "ru",
+    "term": "Верховная Рада Украины",
+    "definition": "Единственным органом законодательной власти в Украине является парламент — Верховная Рада Украины.",
+    "sourceUrl": "https://ccu.gov.ua/sites/default/files/konstytuciya_ukrayiny_0.pdf",
+    "sourceReference": "Конституция Украины, статья 75. Исторический снимок публикации Конституционного Суда Украины (PDF). Последняя дата в перечне изменений — 03.09.2019. Действие нормы не проверено."
+  },
+  {
+    "country": "UA",
+    "countryName": "Украина",
+    "language": "en",
+    "term": "Local self-government",
+    "definition": "Local self-government is the right of a territorial community—the residents of a village or of a voluntary association into a rural community of residents of several villages, a settlement and a city—to independently decide matters of local importance within the limits of the Constitution and laws of Ukraine.",
+    "sourceUrl": "https://ccu.gov.ua/sites/default/files/konstytuciya_ukrayiny_0.pdf",
+    "sourceReference": "Constitution of Ukraine, Article 140, part one. Historical snapshot of the Constitutional Court of Ukraine publication (PDF). The latest date in the list of amendments is 2019-09-03. The provision's current validity has not been verified."
+  },
+  {
+    "country": "UA",
+    "countryName": "Украина",
+    "language": "ru",
+    "term": "Местное самоуправление",
+    "definition": "Местное самоуправление является правом территориальной общины — жителей села или добровольно объединившихся в сельскую общину жителей нескольких сёл, посёлка и города — самостоятельно решать вопросы местного значения в пределах Конституции и законов Украины.",
+    "sourceUrl": "https://ccu.gov.ua/sites/default/files/konstytuciya_ukrayiny_0.pdf",
+    "sourceReference": "Конституция Украины, статья 140, часть первая. Исторический снимок публикации Конституционного Суда Украины (PDF). Последняя дата в перечне изменений — 03.09.2019. Действие нормы не проверено."
+  },
+  {
+    "country": "UA",
+    "countryName": "Украина",
+    "language": "en",
+    "term": "Public information",
+    "definition": "Public information is information reflected and documented by any means and on any media, which was obtained or created in the course of the exercise by public-authority entities of their duties prescribed by current legislation, or which is held by public-authority entities or other holders of public information designated by this Law.",
+    "sourceUrl": "https://minjust.gov.ua/files/general/2025/12/05/20251205233622-86.docx",
+    "sourceReference": "Law of Ukraine “On Access to Public Information” No. 2939-VI, Article 1, part 1. Snapshot of the publication by the Ministry of Justice of Ukraine (DOCX). The provision's current validity has not been verified."
+  },
+  {
+    "country": "UA",
+    "countryName": "Украина",
+    "language": "ru",
+    "term": "Публичная информация",
+    "definition": "Публичная информация — это отражённая и задокументированная любыми средствами и на любых носителях информация, которая была получена или создана в процессе исполнения субъектами властных полномочий своих обязанностей, предусмотренных действующим законодательством, либо находится во владении субъектов властных полномочий и иных распорядителей публичной информации, определённых настоящим Законом.",
+    "sourceUrl": "https://minjust.gov.ua/files/general/2025/12/05/20251205233622-86.docx",
+    "sourceReference": "Закон Украины «О доступе к публичной информации» № 2939-VI, статья 1, часть 1. Снимок публикации Министерства юстиции Украины (DOCX). Действие нормы не проверено."
+  },
+  {
+    "country": "UA",
+    "countryName": "Украина",
+    "language": "en",
+    "term": "Confidential information",
+    "definition": "Confidential information is information to which access is restricted by a natural or legal person, other than public-authority entities, and which may be disseminated in the manner they determine at their discretion and in accordance with the conditions they set. Information specified in parts one and two of Article 13 of this Law may not be classified as confidential.",
+    "sourceUrl": "https://minjust.gov.ua/files/general/2025/12/05/20251205233622-86.docx",
+    "sourceReference": "Law of Ukraine “On Access to Public Information” No. 2939-VI, Article 7, part 1. Snapshot of the publication by the Ministry of Justice of Ukraine (DOCX). The provision's current validity has not been verified."
+  },
+  {
+    "country": "UA",
+    "countryName": "Украина",
+    "language": "ru",
+    "term": "Конфиденциальная информация",
+    "definition": "Конфиденциальная информация — информация, доступ к которой ограничен физическим или юридическим лицом, кроме субъектов властных полномочий, и которая может распространяться в определённом ими порядке по их желанию в соответствии с установленными ими условиями. К конфиденциальной не может быть отнесена информация, указанная в частях первой и второй статьи 13 настоящего Закона.",
+    "sourceUrl": "https://minjust.gov.ua/files/general/2025/12/05/20251205233622-86.docx",
+    "sourceReference": "Закон Украины «О доступе к публичной информации» № 2939-VI, статья 7, часть 1. Снимок публикации Министерства юстиции Украины (DOCX). Действие нормы не проверено."
+  },
+  {
+    "country": "UA",
+    "countryName": "Украина",
+    "language": "en",
+    "term": "Secret information",
+    "definition": "Secret information is information access to which is restricted in accordance with part two of Article 6 of this Law, the disclosure of which may harm a person, society or the state. Information containing state, professional, banking, intelligence, pre-trial investigation or other secrets provided for by law is recognized as secret.",
+    "sourceUrl": "https://minjust.gov.ua/files/general/2025/12/05/20251205233622-86.docx",
+    "sourceReference": "Law of Ukraine “On Access to Public Information” No. 2939-VI, Article 8, part 1. Snapshot of the publication by the Ministry of Justice of Ukraine (DOCX). The provision's current validity has not been verified."
+  },
+  {
+    "country": "UA",
+    "countryName": "Украина",
+    "language": "ru",
+    "term": "Секретная информация",
+    "definition": "Секретная информация — информация, доступ к которой ограничен в соответствии с частью второй статьи 6 настоящего Закона, разглашение которой может причинить вред лицу, обществу и государству. Секретной признаётся информация, содержащая государственную, профессиональную, банковскую, разведывательную тайну, тайну досудебного расследования и иную предусмотренную законом тайну.",
+    "sourceUrl": "https://minjust.gov.ua/files/general/2025/12/05/20251205233622-86.docx",
+    "sourceReference": "Закон Украины «О доступе к публичной информации» № 2939-VI, статья 8, часть 1. Снимок публикации Министерства юстиции Украины (DOCX). Действие нормы не проверено."
+  },
+  {
+    "country": "UA",
+    "countryName": "Украина",
+    "language": "en",
+    "term": "Public information in the form of open data",
+    "definition": "Public information in the form of open data is public information in a format that allows its automated processing by electronic means, free and cost-free access to it, as well as its further use.",
+    "sourceUrl": "https://minjust.gov.ua/files/general/2025/12/05/20251205233622-86.docx",
+    "sourceReference": "Law of Ukraine “On Access to Public Information” No. 2939-VI, Article 10-1, part 1, paragraph 1. Snapshot of the publication by the Ministry of Justice of Ukraine (DOCX). The provision's current validity has not been verified."
+  },
+  {
+    "country": "UA",
+    "countryName": "Украина",
+    "language": "ru",
+    "term": "Публичная информация в форме открытых данных",
+    "definition": "Публичная информация в форме открытых данных — это публичная информация в формате, позволяющем её автоматизированную обработку электронными средствами, свободный и бесплатный доступ к ней, а также её дальнейшее использование.",
+    "sourceUrl": "https://minjust.gov.ua/files/general/2025/12/05/20251205233622-86.docx",
+    "sourceReference": "Закон Украины «О доступе к публичной информации» № 2939-VI, статья 10-1, часть 1, абзац 1. Снимок публикации Министерства юстиции Украины (DOCX). Действие нормы не проверено."
+  },
+  {
+    "country": "UA",
+    "countryName": "Украина",
+    "language": "en",
+    "term": "Information requesters",
+    "definition": "Information requesters are natural persons, legal entities, and associations of citizens without legal-entity status, other than public-authority entities;",
+    "sourceUrl": "https://minjust.gov.ua/files/general/2025/12/05/20251205233622-86.docx",
+    "sourceReference": "Law of Ukraine “On Access to Public Information” No. 2939-VI, Article 12, part 1, item 1. Snapshot of the publication by the Ministry of Justice of Ukraine (DOCX). The provision's current validity has not been verified."
+  },
+  {
+    "country": "UA",
+    "countryName": "Украина",
+    "language": "ru",
+    "term": "Запрашивающие информацию",
+    "definition": "Запрашивающие информацию — физические, юридические лица, объединения граждан без статуса юридического лица, кроме субъектов властных полномочий;",
+    "sourceUrl": "https://minjust.gov.ua/files/general/2025/12/05/20251205233622-86.docx",
+    "sourceReference": "Закон Украины «О доступе к публичной информации» № 2939-VI, статья 12, часть 1, пункт 1. Снимок публикации Министерства юстиции Украины (DOCX). Действие нормы не проверено."
+  },
+  {
+    "country": "UA",
+    "countryName": "Украина",
+    "language": "en",
+    "term": "Information holders",
+    "definition": "Information holders are the entities specified in Article 13 of this Law;",
+    "sourceUrl": "https://minjust.gov.ua/files/general/2025/12/05/20251205233622-86.docx",
+    "sourceReference": "Law of Ukraine “On Access to Public Information” No. 2939-VI, Article 12, part 1, item 2. Snapshot of the publication by the Ministry of Justice of Ukraine (DOCX). The provision's current validity has not been verified."
+  },
+  {
+    "country": "UA",
+    "countryName": "Украина",
+    "language": "ru",
+    "term": "Распорядители информации",
+    "definition": "Распорядители информации — субъекты, определённые статьёй 13 настоящего Закона;",
+    "sourceUrl": "https://minjust.gov.ua/files/general/2025/12/05/20251205233622-86.docx",
+    "sourceReference": "Закон Украины «О доступе к публичной информации» № 2939-VI, статья 12, часть 1, пункт 2. Снимок публикации Министерства юстиции Украины (DOCX). Действие нормы не проверено."
+  },
+  {
+    "country": "UA",
+    "countryName": "Украина",
+    "language": "en",
+    "term": "Public-authority entities",
+    "definition": "Public-authority entities are state authorities, other state bodies, local self-government bodies, authorities of the Autonomous Republic of Crimea, and other entities that exercise authoritative administrative functions in accordance with legislation and whose decisions are binding;",
+    "sourceUrl": "https://minjust.gov.ua/files/general/2025/12/05/20251205233622-86.docx",
+    "sourceReference": "Law of Ukraine “On Access to Public Information” No. 2939-VI, Article 13, part 1, item 1. Snapshot of the publication by the Ministry of Justice of Ukraine (DOCX). The provision's current validity has not been verified."
+  },
+  {
+    "country": "UA",
+    "countryName": "Украина",
+    "language": "ru",
+    "term": "Субъекты властных полномочий",
+    "definition": "Субъекты властных полномочий — органы государственной власти, иные государственные органы, органы местного самоуправления, органы власти Автономной Республики Крым и иные субъекты, осуществляющие властные управленческие функции в соответствии с законодательством, решения которых обязательны к исполнению;",
+    "sourceUrl": "https://minjust.gov.ua/files/general/2025/12/05/20251205233622-86.docx",
+    "sourceReference": "Закон Украины «О доступе к публичной информации» № 2939-VI, статья 13, часть 1, пункт 1. Снимок публикации Министерства юстиции Украины (DOCX). Действие нормы не проверено."
+  },
+  {
+    "country": "UA",
+    "countryName": "Украина",
+    "language": "en",
+    "term": "Information request",
+    "definition": "An information request is a person's request to an information holder to provide public information in its possession.",
+    "sourceUrl": "https://minjust.gov.ua/files/general/2025/12/05/20251205233622-86.docx",
+    "sourceReference": "Law of Ukraine “On Access to Public Information” No. 2939-VI, Article 19, part 1. Snapshot of the publication by the Ministry of Justice of Ukraine (DOCX). The provision's current validity has not been verified."
+  },
+  {
+    "country": "UA",
+    "countryName": "Украина",
+    "language": "ru",
+    "term": "Запрос на информацию",
+    "definition": "Запрос на информацию — это просьба лица к распорядителю информации предоставить публичную информацию, находящуюся в его владении.",
+    "sourceUrl": "https://minjust.gov.ua/files/general/2025/12/05/20251205233622-86.docx",
+    "sourceReference": "Закон Украины «О доступе к публичной информации» № 2939-VI, статья 19, часть 1. Снимок публикации Министерства юстиции Украины (DOCX). Действие нормы не проверено."
+  }
+]

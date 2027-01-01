@@ -7,6 +7,11 @@ no added capabilities and bounded Docker logs.
 
 ## Server setup
 
+Optional bridge settings belong in `~/law-backend/bridge.env` (0600,
+Docker Compose 2.24+). Use only `Bridge__...` entries as described in README.
+Without this file the bridge stays disabled. For consent routes also configure
+Chats and a trusted OIDC issuer. Never reuse a site key as a bridge key.
+
 Provision `~/law-backend/.env` outside Git, mode `0600`:
 
 ```dotenv

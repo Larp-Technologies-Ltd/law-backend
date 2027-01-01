@@ -1,0 +1,36 @@
+[
+  {
+    "code": "DE",
+    "country": "Deutschland",
+    "title": "Gesetz über das Bundesamt für Sicherheit in der Informationstechnik und über die Sicherheit in der Informationstechnik von Einrichtungen (BSI-Gesetz – BSIG)",
+    "publisher": "Bundesgesetzblatt",
+    "url": "https://www.recht.bund.de/bgbl/1/2025/301/regelungstext.pdf?__blob=publicationFile&v=3",
+    "description": "de: Deutsch. Originalfassung: BGBl. 2025 I Nr. 301 vom 05.12.2025, ausgefertigt am 02.12.2025; in Kraft seit 06.12.2025. Extrahiert aus Artikel 1 der amtlichen Verkündung. Nicht mit späteren Änderungen konsolidiert. Automatische Textextraktion; Zitate mit der amtlichen Quelle abgleichen.",
+    "actId": "348bddde-96cd-52e0-a5e0-eb57b55cf034",
+    "version": 1,
+    "documentType": "Law",
+    "textFile": "bsig-2025.txt",
+    "contentSha256": "51fa9e7ca97c4223a17cdaeb95665b7f97920b3558d4c296089674902b3b18c7",
+    "adoptedAt": "2025-12-02",
+    "publishedAt": "2025-12-05",
+    "effectiveFrom": "2025-12-06",
+    "select": true
+  },
+  {
+    "code": "DE",
+    "country": "Deutschland",
+    "title": "Bundesdatenschutzgesetz (BDSG)",
+    "publisher": "Bundesministerium der Justiz und Bundesamt für Justiz",
+    "url": "https://www.gesetze-im-internet.de/bdsg_2018/BDSG.pdf",
+    "description": "de: Deutsch. Amtliche konsolidierte Fassung aus Gesetze-im-Internet. Stand laut PDF-Kopf: zuletzt geändert durch Art. 3 G v. 3.7.2026 I Nr. 199. Automatische Textextraktion; Geltung am Stichtag gesondert prüfen. Automatische Textextraktion; Zitate mit der amtlichen Quelle abgleichen.",
+    "actId": "8fe06c48-ff4b-5dcd-a5ef-e47f13e9e6e8",
+    "version": 1,
+    "documentType": "Law",
+    "textFile": "bdsg-current.txt",
+    "contentSha256": "3d9d767e35530a0fe70ca88fb95ebf504dcbf5a22d09258426d0f878636c612e",
+    "adoptedAt": "2017-06-30",
+    "publishedAt": null,
+    "effectiveFrom": "2018-05-25",
+    "select": true
+  }
+]

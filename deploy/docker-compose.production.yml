@@ -1,6 +1,9 @@
 services:
   api:
     image: law-api:${LAW_IMAGE_TAG:?Set LAW_IMAGE_TAG}
+    env_file:
+      - path: ./bridge.env
+        required: false
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://+:8080

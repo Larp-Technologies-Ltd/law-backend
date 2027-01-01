@@ -13,6 +13,9 @@ public sealed class OpenApiTests(LawApiFixture fixture) : IClassFixture<LawApiFi
         (string Path, string OperationId)[] reads =
         [
             ("/api/countries", "ListLawCountries"),
+            ("/api/cyber/countries", "ListCyberCountries"),
+            ("/api/cyber/materials", "ListCyberMaterials"),
+            ("/api/cyber/comparison", "CompareCyberLaws"),
             ("/api/trusted-sources/UA", "ListUkrainianOfficialReferences"),
             ("/api/topics", "ListLawTopics"),
             ("/api/documents", "ListLegalDocuments"),
@@ -29,6 +32,8 @@ public sealed class OpenApiTests(LawApiFixture fixture) : IClassFixture<LawApiFi
         {
             var read = paths.GetProperty(path).GetProperty("get");
             Assert.Equal(operationId, read.GetProperty("operationId").GetString());
+            if (path.StartsWith("/api/cyber/", StringComparison.Ordinal))
+                Assert.True(read.GetProperty("responses").GetProperty("200").TryGetProperty("content", out _));
             Assert.False(read.TryGetProperty("security", out _));
         }
 

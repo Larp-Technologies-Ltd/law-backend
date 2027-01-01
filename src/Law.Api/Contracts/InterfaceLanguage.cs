@@ -51,6 +51,7 @@ public static class InterfaceLanguage
             "US" => Display(code.Pick("United States", "США", "США"), "United States", "🇺🇸", "en"),
             "PL" => Display(code.Pick("Poland", "Польща", "Польша"), "Polska", "🇵🇱", "pl"),
             "NO" => Display(code.Pick("Norway", "Норвегія", "Норвегия"), "Norge", "🇳🇴", "no"),
+            "DE" => Display(code.Pick("Germany", "Німеччина", "Германия"), "Deutschland", "🇩🇪", "de"),
             "RU" => country with { Name = code.Pick("Russia", "Росія", "Россия") },
             _ => country
         };
@@ -68,6 +69,12 @@ public static class InterfaceLanguage
         {
             "Конституционное право" => code.Pick("Constitutional law", "Конституційне право", topic.Name),
             "Информационное право" => code.Pick("Information law", "Інформаційне право", topic.Name),
+            "Кибербезопасность" or "Кібербезпека" or "Cybersecurity" =>
+                code.Pick("Cybersecurity", "Кібербезпека", "Кибербезопасность"),
+            "Кибербезопасность и защита данных" or "Кібербезпека та захист даних" or "Cybersecurity and data protection" =>
+                code.Pick("Cybersecurity and data protection", "Кібербезпека та захист даних", "Кибербезопасность и защита данных"),
+            "Защита персональных данных" or "Захист персональних даних" or "Personal data protection" =>
+                code.Pick("Personal data protection", "Захист персональних даних", "Защита персональных данных"),
             _ => topic.Name
         }
     };
