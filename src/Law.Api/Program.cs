@@ -35,6 +35,8 @@ if (bridgeEnabled)
     builder.Services.AddScoped<IBridgeStore, BridgeStore>();
     builder.Services.AddScoped<BridgeOrchestrator>();
     builder.Services.AddHostedService<BridgeCleanup>();
+    if (builder.Configuration.GetValue<bool>("Bridge:LocalLawHeartbeat"))
+        builder.Services.AddHostedService<LocalLawHeartbeat>();
 }
 builder.Services.AddOpenApi(options =>
 {
