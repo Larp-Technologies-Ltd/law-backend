@@ -4,7 +4,7 @@ public enum ValidationError
 {
     CountryCode, LanguageCode, SupportedLanguage, ArticleSlug, QueryLength, QueryNullCharacter,
     PageMinimum, PageMaximum, PageSize, MessagesRequired, MessageCount, NullMessage, Role,
-    ContentRequired, ContentLength, TotalLength, UserRequired, ModelLength
+    ContentRequired, ContentLength, TotalLength, UserRequired, ModelLength, ModelFormat
 }
 
 /// <summary>An invalid application request, with a field name suitable for API clients.</summary>

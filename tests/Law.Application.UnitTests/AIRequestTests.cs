@@ -54,4 +54,29 @@ public sealed class AIRequestTests
             AIRequest.Create([message], model: new string('m', AIRequest.MaxModelLength + 1)));
         Assert.Equal("model", modelError.Field);
     }
+
+    [Theory]
+    [InlineData("bad model")]
+    [InlineData("model\nname")]
+    [InlineData("модель")]
+    [InlineData("-leading")]
+    [InlineData("mo*del")]
+    [InlineData("model;drop")]
+    public void Create_RejectsMalformedModelNames(string model)
+    {
+        var error = Assert.Throws<RequestValidationException>(() =>
+            AIRequest.Create([new AIMessage("user", "Question")], model: model));
+        Assert.Equal("model", error.Field);
+        Assert.Equal(ValidationError.ModelFormat, error.Error);
+    }
+
+    [Theory]
+    [InlineData("nvidia/nemotron-3.5-lightning-30b-a3b")]
+    [InlineData("openai/gpt-oss-20b")]
+    [InlineData("my_model.v2:tag")]
+    [InlineData("m1")]
+    public void Create_AcceptsProviderModelIdentifiers(string model)
+    {
+        Assert.Equal(model, AIRequest.Create([new AIMessage("user", "Question")], model: model).Model);
+    }
 }

@@ -10,6 +10,9 @@ namespace Law.Infrastructure.AI;
 
 public sealed class NvidiaAIGateway(HttpClient client, string apiKey) : IAIGateway
 {
+    /// <summary>Ceiling for the provider JSON; the verified answer itself is far smaller.</summary>
+    public const int MaxResponseBytes = 1024 * 1024;
+
     public async Task<AIGatewayResult> GenerateAsync(
         AIRequest request, IReadOnlyList<RetrievedSource> sources, CancellationToken cancellationToken = default)
     {
@@ -49,12 +52,15 @@ public sealed class NvidiaAIGateway(HttpClient client, string apiKey) : IAIGatew
         JsonDocument json;
         try
         {
+            if (response.Content.Headers.ContentLength > MaxResponseBytes)
+                throw new InvalidOperationException("Provider response exceeds the size limit.");
+            await response.Content.LoadIntoBufferAsync(MaxResponseBytes, cancellationToken);
             json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(cancellationToken),
                 cancellationToken: cancellationToken);
         }
-        catch (JsonException exception)
+        catch (Exception exception) when (exception is JsonException or InvalidOperationException)
         {
-            throw new HttpRequestException("NVIDIA API returned invalid JSON.", exception);
+            throw new HttpRequestException("NVIDIA API returned invalid or oversized JSON.", exception);
         }
         using (json)
         {

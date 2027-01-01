@@ -225,6 +225,37 @@ public sealed class NvidiaGatewayTests
         Assert.Single(handler.Bodies);
     }
 
+    [Fact]
+    public async Task Generate_RejectsOversizedProviderResponse()
+    {
+        var document = LegalDocument.Create("Law", Country.Create("Country", "UA"), Topic.Create("Topic"), "Code");
+        var declared = new RecordingHandler(HttpStatusCode.OK,
+            "{\"pad\":\"" + new string('x', NvidiaAIGateway.MaxResponseBytes) + "\"}");
+        using var client = new HttpClient(declared) { BaseAddress = new Uri("https://example.com/v1/") };
+        var gateway = new NvidiaAIGateway(client, "test-key");
+
+        var error = await Assert.ThrowsAsync<HttpRequestException>(() =>
+            gateway.GenerateAsync(AIRequest.Create([new AIMessage("user", "Q")]),
+                [new RetrievedSource(document, "Document text")]));
+        Assert.DoesNotContain("pad", error.Message);
+    }
+
+    [Fact]
+    public async Task Generate_RejectsOversizedStreamWithoutDeclaredLength()
+    {
+        var document = LegalDocument.Create("Law", Country.Create("Country", "UA"), Topic.Create("Topic"), "Code");
+        var handler = new SequenceHandler(() => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StreamContent(new MemoryStream(new byte[NvidiaAIGateway.MaxResponseBytes + 1]))
+        });
+        using var client = new HttpClient(handler) { BaseAddress = new Uri("https://example.com/v1/") };
+        var gateway = new NvidiaAIGateway(client, "test-key");
+
+        await Assert.ThrowsAsync<HttpRequestException>(() =>
+            gateway.GenerateAsync(AIRequest.Create([new AIMessage("user", "Q")]),
+                [new RetrievedSource(document, "Document text")]));
+    }
+
     private sealed class SequenceHandler(params Func<HttpResponseMessage>[] responses) : HttpMessageHandler
     {
         public List<string> Bodies { get; } = [];

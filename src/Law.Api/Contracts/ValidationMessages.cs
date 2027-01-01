@@ -80,6 +80,10 @@ internal static class ValidationMessages
                 $"Model name must be at most {failure.Limit} characters.",
                 $"Назва моделі має містити не більше {failure.Limit} символів.",
                 $"Название модели должно содержать не более {failure.Limit} символов."),
+            ValidationError.ModelFormat => language.Pick(
+                "Model name may contain only letters, digits and the characters . _ / - : and must start with a letter or digit.",
+                "Назва моделі може містити лише літери, цифри та символи . _ / - : і має починатися з літери або цифри.",
+                "Название модели может содержать только буквы, цифры и символы . _ / - : и должно начинаться с буквы или цифры."),
             _ => language.Pick(
                 "Invalid request.",
                 "Некоректний запит.",

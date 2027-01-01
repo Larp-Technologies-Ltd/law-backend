@@ -215,6 +215,15 @@ public sealed class AiEndpointTests : IClassFixture<LawApiFixture>
 
         var blankContentResponse = await _fixture.Client.PostAsJsonAsync("/api/ai/ask", blankContent);
         Assert.Equal(HttpStatusCode.BadRequest, blankContentResponse.StatusCode);
+
+        var malformedModel = new
+        {
+            messages = new[] { new { role = "user", content = "Question" } },
+            model = "bad model;drop"
+        };
+
+        var malformedModelResponse = await _fixture.Client.PostAsJsonAsync("/api/ai/ask", malformedModel);
+        Assert.Equal(HttpStatusCode.BadRequest, malformedModelResponse.StatusCode);
     }
 
     [Fact]

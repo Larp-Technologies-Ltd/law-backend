@@ -79,6 +79,8 @@ public sealed record AIRequest
         var normalizedModel = string.IsNullOrWhiteSpace(model) ? DefaultModel : model.Trim();
         if (normalizedModel.Length > MaxModelLength)
             return new("model", ValidationError.ModelLength, MaxModelLength);
+        if (!IsModelName(normalizedModel))
+            return new("model", ValidationError.ModelFormat);
 
         var language = NormalizeInterfaceLanguage(interfaceLanguage);
         if (interfaceLanguage is not null && language is null)
@@ -102,5 +104,15 @@ public sealed record AIRequest
 
         var language = parts[0].ToLowerInvariant();
         return language is "uk" or "ru" or "en" ? language : null;
+    }
+
+    // Provider model identifiers such as nvidia/nemotron-3.5-lightning-30b-a3b:
+    // letters, digits and . _ / - : , starting with a letter or digit.
+    private static bool IsModelName(string value)
+    {
+        if (!char.IsAsciiLetterOrDigit(value[0]))
+            return false;
+        return value.All(character =>
+            char.IsAsciiLetterOrDigit(character) || character is '.' or '_' or '/' or '-' or ':');
     }
 }
