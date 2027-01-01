@@ -39,8 +39,8 @@ ScaffoldingReadMe.txt
 # dotenv environment variables file
 .env
 
-# Python bytecode for the import tools
-/tools/legal-import/__pycache__/
+# Python bytecode
+__pycache__/
 
 # Others
 ~$*
