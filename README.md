@@ -1,19 +1,46 @@
 # Law Backend
 
-ASP.NET Core API, EF Core и PostgreSQL. Библиотека юридических документов и
-AI-сценарий с обязательными ссылками на документы.
+Law Backend — юридическая библиотека Meridian на ASP.NET Core 11, EF Core
+и PostgreSQL 17. API позволяет найти редакцию документа, открыть статью
+и задать вопрос по тексту. Сервер сверяет цитаты с источником. Если данных
+недостаточно, ответ может содержать пустые `claims` и `sources`.
 
 [Обзор проекта и результаты](PROJECT.md) · [План MVP](PLAN.md) · [Работа с субагентами OpenCode](AGENTS.md)
 
-Интеграция с [Meridian](docs/meridian-integration.md).
+[API](#api) · [Запуск](#запуск) · [Проверка](#проверка) · [Деплой](#деплой) ·
+[Интеграция с Meridian](docs/meridian-integration.md)
+
+**[Войти в Meridian или зарегистрироваться](https://auth.samedy.xyz/realms/meridian/account/)**
+— общий аккаунт для Law, Tech и Hygiene. Для просмотра публичного каталога
+вход не нужен. Ключ `X-API-Key` для запросов к AI хранится на сервере.
 
 ## Запуск
 
 Требуются .NET SDK 11 и Docker.
 
 ```bash
-docker compose up --build
+AI__Provider=stub AI__DefaultModel=stub docker compose up -d --build
 ```
+
+После запуска проверьте доступ к базе и запросите страны с документами:
+
+```bash
+curl -fsS http://localhost:8080/health/ready
+curl -fsS 'http://localhost:8080/api/countries?language=ru'
+```
+
+На новой базе `[]` — ожидаемый результат: миграции создают таблицы.
+Для заполнения библиотеки см. [инструкцию по импорту](tools/legal-import/README.md).
+После импорта документов Украины попробуйте запрос к локальному API:
+
+```bash
+curl -sS http://localhost:8080/api/ai/ask \
+  -H 'Content-Type: application/json' \
+  -d '{"country":"UA","interfaceLanguage":"ru","messages":[{"role":"user","content":"Якою є державна мова України?"}]}'
+```
+
+Команда запуска выше явно выбирает заглушку, даже если в окружении
+настроена NVIDIA. Заглушка позволяет проверить формат ответа без внешнего вызова.
 
 API: `http://localhost:8080`. Проверка запуска: `GET /health`.
 Postgres хранит данные в томе `postgres_data`.
@@ -106,6 +133,8 @@ AI__DefaultModel=nvidia/nemotron-3.5-lightning-30b-a3b
 AI__Nvidia__ApiKey=ваш_ключ
 ```
 
+Чтобы переключиться с заглушки на настройки из `.env`, выполните
+`docker compose up -d --build law-api` без префикса `AI__Provider=stub`.
 Для запуска вне Compose экспортируйте эти переменные окружения; сам `dotnet run`
 не загружает `.env`. Модель можно переопределить полем `model` запроса: до 128
 символов, буквы, цифры и `. _ / - :`, начинается с буквы или цифры — формат
@@ -485,15 +514,20 @@ Bridge__Agents__orchestrator__Targets=site,tech
 256 печатаемых ASCII-символов, без повторов между сайтами и сервисными ключами.
 Срок хранения — 1–168 часов. Не помещайте эти секреты в публичный Vite-бандл.
 
-```sh
+```bash
 export LAW_BRIDGE_URL=https://law-api.samedy.xyz
-export LAW_AGENT_KEY=<ключ-только-для-этого-сайта>
+read -rs -p 'Ключ сайта: ' LAW_AGENT_KEY
+export LAW_AGENT_KEY
 python3 tools/bridge/client.py send --recipient orchestrator < summary.txt
 python3 tools/bridge/client.py inbox
-python3 tools/bridge/client.py ack <id>
+read -rp 'ID обработанного сообщения из inbox: ' message_id
+python3 tools/bridge/client.py ack "$message_id"
 # Отдельная учётная запись оркестратора:
+read -rs -p 'Ключ оркестратора: ' LAW_AGENT_KEY
 python3 tools/bridge/client.py report
-python3 tools/bridge/client.py forward <id> tech < shorter-summary.txt
+read -rp 'ID сообщения для пересылки: ' forward_id
+python3 tools/bridge/client.py forward "$forward_id" tech < shorter-summary.txt
+unset LAW_AGENT_KEY
 ```
 
 `POST /api/bridge/briefs` принимает `{summary, recipient?, threadId?}` и возвращает
@@ -534,9 +568,27 @@ dotnet ef migrations has-pending-model-changes \
 выбор источников, отмену запросов и направления зависимостей между слоями.
 Тесты с реальными вызовами NVIDIA выполняются только при
 `LAW_TEST_NVIDIA_LIVE=1`, `AI__Provider=nvidia` и настроенном ключе.
-В GitHub Actions при push в `main` секрет `NVIDIA_TEST_API_KEY` включает
-три платных запроса о вымышленном сборе. Без секрета и в pull request
+Для отдельной проверки с реальным провайдером передайте ключ через окружение
+и запустите только тесты с синтетическим документом:
+
+```bash
+LAW_TEST_NVIDIA_LIVE=1 AI__Provider=nvidia \
+  AI__Nvidia__ApiKey="${NVIDIA_TEST_API_KEY:?Задайте тестовый ключ}" \
+  dotnet test tests/Law.Api.IntegrationTests -c Release --filter 'FullyQualifiedName~NvidiaLiveTests'
+```
+
+## Деплой
+
+Основная ветка — `main`. Pull request запускает CI без деплоя.
+При push в `main` секрет GitHub Actions `NVIDIA_TEST_API_KEY` включает
+три запроса о вымышленном сборе на английском, украинском и русском.
+Они расходуют квоту провайдера. Без секрета и в pull request
 транспорт NVIDIA заменён тестовым обработчиком. Ошибка включённой проверки блокирует деплой.
 
-Инструкции для production, резервного копирования и GitHub Actions:
-[`deploy/README.md`](deploy/README.md).
+После тестов и проверки Docker-образа [CI](.github/workflows/ci.yml)
+отправляет образ с тегом коммита на сервер по SSH. Ручной запуск workflow
+из `main` также может обновить production. Секреты деплоя: `DEPLOY_HOST`,
+`DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`. При ротации ключа NVIDIA обновите
+настройки сервиса и секрет CI отдельно.
+
+[Развёртывание, резервные копии и восстановление](deploy/README.md)
