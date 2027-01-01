@@ -73,7 +73,7 @@ public sealed class AgentNetworkTests(LawApiFixture fixture) : IClassFixture<Law
         using var anonymous = factory.CreateClient();
         using var agent = Agent(factory, AgentKey);
         using var owner = User(factory, "owner");
-        using var both = Agent(factory, AgentKey, "owner");
+        using var both = Agent(factory, AgentKey, "validation-owner");
         var valid = new { action = "share", description = "test", type = "data_write" };
         Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/api/agents/consents")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.PostAsJsonAsync("/api/bridge/consents", valid)).StatusCode);
@@ -199,10 +199,10 @@ public sealed class AgentNetworkTests(LawApiFixture fixture) : IClassFixture<Law
         return await response.Content.ReadFromJsonAsync<JsonElement>();
     }
 
-    private HttpClient User(WebApplicationFactory<Program> factory, string subject)
+    private HttpClient User(WebApplicationFactory<Program> factory, string subject, string audience = Audience)
     {
         var client = factory.CreateClient();
-        var token = new JwtSecurityToken(Issuer, Audience, [new Claim("sub", subject)],
+        var token = new JwtSecurityToken(Issuer, audience, [new Claim("sub", subject)],
             expires: DateTime.UtcNow.AddHours(1),
             signingCredentials: new SigningCredentials(_key, SecurityAlgorithms.HmacSha256));
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", new JwtSecurityTokenHandler().WriteToken(token));
@@ -231,19 +231,54 @@ public sealed class AgentNetworkTests(LawApiFixture fixture) : IClassFixture<Law
     }
 
     [Fact]
-    public void BackgroundPurge_RemovesExpiredDecisionsWithoutClientActivity()
+    public async Task ConsentAudience_IsLimitedToConsents_AndDecisionSurvivesRestart()
     {
-        var clock = new TestClock();
-        var network = new Law.Application.Bridge.AgentNetwork(clock);
-        var entry = network.Create("owner", "law", "save", "draft", "data_write", null, default);
-        network.Decide("owner", entry.Request!.Id, "approved", default);
-        clock.Now = clock.Now.AddMinutes(4);
-        network.Create("owner", "law", "save", "other", "data_write", null, default);
-        Assert.Equal(0, network.PurgeExpired());
-        clock.Now = clock.Now.AddMinutes(1);
-        Assert.Equal(1, network.PurgeExpired());
-        Assert.Equal(0, network.PurgeExpired());
-        Assert.Single(network.Pending("owner", default));
+        const string shared = "meridian-consents";
+        Guid id;
+        using (var first = CreateFactory(consentAudience: shared))
+        using (var creator = User(first, "cross-site", shared))
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, (await creator.GetAsync("/api/chats")).StatusCode);
+            creator.DefaultRequestHeaders.Add("X-Agent-Key", SiteKey);
+            id = (await CreateConsentAsync(creator)).GetProperty("id").GetGuid();
+        }
+
+        using var second = CreateFactory(consentAudience: shared);
+        using var third = CreateFactory(consentAudience: shared);
+        using var tech = User(second, "cross-site", shared);
+        using var law = User(third, "cross-site");
+        Assert.Equal(id, Assert.Single(await PendingAsync(tech)).GetProperty("id").GetGuid());
+        Assert.Equal(id, Assert.Single(await PendingAsync(law)).GetProperty("id").GetGuid());
+        var route = $"/api/agents/consents/{id}/decision";
+        var decisions = await Task.WhenAll(tech.PostAsJsonAsync(route, new { decision = "approved" }),
+            law.PostAsJsonAsync(route, new { decision = "rejected" }));
+        Assert.Single(decisions, r => r.StatusCode == HttpStatusCode.NoContent);
+        Assert.Single(decisions, r => r.StatusCode == HttpStatusCode.Conflict);
+        using var a = Agent(second, SiteKey);
+        using var b = Agent(third, SiteKey);
+        var consume = $"/api/bridge/consents/{id}/consume";
+        var receipts = await Task.WhenAll(a.PostAsync(consume, null), b.PostAsync(consume, null));
+        var winner = Assert.Single(receipts, r => r.StatusCode == HttpStatusCode.OK);
+        Assert.Single(receipts, r => r.StatusCode == HttpStatusCode.Conflict);
+        Assert.Equal(decisions[0].IsSuccessStatusCode ? "approved" : "rejected",
+            (await winner.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("decision").GetString());
+        foreach (var response in decisions.Concat(receipts)) response.Dispose();
+    }
+
+    [Theory]
+    [InlineData("", "meridian-consents")]
+    [InlineData("meridian-consents", "tech-api")]
+    [InlineData("meridian-consents", "hygiene-api")]
+    [InlineData("meridian-consents", "meridian-consents/")]
+    public async Task ConsentAudience_RejectsUnconfiguredToken(string configured, string token)
+    {
+        using var factory = CreateFactory(consentAudience: configured);
+        using var client = User(factory, "denied", token);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/agents/consents")).StatusCode);
+        client.DefaultRequestHeaders.Add("X-Agent-Key", SiteKey);
+        var create = await client.PostAsJsonAsync("/api/bridge/consents",
+            new { action = "save", description = "draft", type = "data_write" });
+        Assert.Equal(HttpStatusCode.Unauthorized, create.StatusCode);
     }
 
     private sealed class TestClock : TimeProvider
@@ -252,7 +287,8 @@ public sealed class AgentNetworkTests(LawApiFixture fixture) : IClassFixture<Law
         public override DateTimeOffset GetUtcNow() => Now;
     }
 
-    private WebApplicationFactory<Program> CreateFactory(bool bridge = true, TimeProvider? clock = null)
+    private WebApplicationFactory<Program> CreateFactory(bool bridge = true, TimeProvider? clock = null,
+        string consentAudience = "")
     {
         using var scope = fixture.Services.CreateScope();
         var connection = scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.GetConnectionString()!;
@@ -264,6 +300,7 @@ public sealed class AgentNetworkTests(LawApiFixture fixture) : IClassFixture<Law
             builder.UseSetting("AI:Provider", "stub");
             builder.UseSetting("AI:AccessKey", "test-only-key-with-at-least-32-characters");
             builder.UseSetting("Bridge:Enabled", bridge.ToString());
+            builder.UseSetting("Bridge:ConsentAudience", consentAudience);
             builder.UseSetting("Bridge:RetentionHours", "1");
             builder.UseSetting("Bridge:Agents:orchestrator:Key", AgentKey);
             builder.UseSetting("Bridge:Agents:orchestrator:Targets", "site");
@@ -275,7 +312,7 @@ public sealed class AgentNetworkTests(LawApiFixture fixture) : IClassFixture<Law
             builder.UseSetting("Chats:Audience", Audience);
             if (clock is not null)
                 builder.ConfigureServices(services => services.AddSingleton(clock));
-            builder.ConfigureServices(services => services.PostConfigure<JwtBearerOptions>("Bearer", options =>
+            builder.ConfigureServices(services => services.PostConfigureAll<JwtBearerOptions>(options =>
             {
                 var configuration = new OpenIdConnectConfiguration { Issuer = Issuer };
                 configuration.SigningKeys.Add(_key);

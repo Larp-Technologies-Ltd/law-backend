@@ -11,6 +11,12 @@ Optional bridge settings belong in `~/law-backend/bridge.env` (0600,
 Docker Compose 2.24+). Use only `Bridge__...` entries as described in README.
 Without this file the bridge stays disabled. For consent routes also configure
 Chats and a trusted OIDC issuer. Never reuse a site key as a bridge key.
+For the shared consent audience, add `Bridge__ConsentAudience=meridian-consents`
+to `bridge.env` after configuring the Keycloak access token mappers. Before
+the first PostgreSQL consent release stop issuing requests for five minutes
+and drain the old instances. Do not mix in-memory and PostgreSQL versions.
+Stop consumers during recovery and allow at least five minutes after the last
+issuance before re-enabling them. Keep all replica clocks synchronized.
 With a configured `law` agent, `Bridge__LocalLawHeartbeat=true` records
 local availability every 30 seconds after a successful database probe.
 

@@ -4,6 +4,7 @@ using Law.Api.Controllers;
 using Law.Application.AIGateway;
 using Law.Application.Chats;
 using Law.Infrastructure.AI;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc.ApplicationModels;
 
 namespace Law.Api.Configuration;
@@ -40,7 +41,7 @@ internal static class AgentFeatures
             || string.IsNullOrWhiteSpace(audience) || retention is < 1 or > 365)
             throw new InvalidOperationException("Chats require an HTTPS authority, audience and retention of 1–365 days.");
 
-        services.AddAuthentication("Bearer").AddJwtBearer(options =>
+        void ConfigureOwner(JwtBearerOptions options)
         {
             options.Authority = authority;
             options.Audience = audience;
@@ -60,9 +61,28 @@ internal static class AgentFeatures
                 }
                 return Task.CompletedTask;
             };
-        });
-        services.AddAuthorizationBuilder().AddPolicy("chat-owner", p => p.RequireAuthenticatedUser()
-            .RequireClaim("iss").RequireClaim("sub"));
+        }
+
+        var authentication = services.AddAuthentication("Bearer").AddJwtBearer(ConfigureOwner);
+        var consentAudience = config["Bridge:ConsentAudience"];
+        if (!string.IsNullOrEmpty(consentAudience))
+        {
+            if (consentAudience == audience || consentAudience.Any(c => char.IsWhiteSpace(c) || char.IsControl(c)))
+                throw new InvalidOperationException("Configure a separate Bridge:ConsentAudience.");
+            authentication.AddJwtBearer("ConsentBearer", options =>
+            {
+                ConfigureOwner(options);
+                options.TokenValidationParameters.ValidAudiences = [audience, consentAudience];
+            });
+        }
+        else
+        {
+            authentication.AddPolicyScheme("ConsentBearer", null, o => o.ForwardDefault = "Bearer");
+        }
+        services.AddAuthorizationBuilder()
+            .AddPolicy("chat-owner", p => p.RequireAuthenticatedUser().RequireClaim("iss").RequireClaim("sub"))
+            .AddPolicy("consent-owner", p => p.AddAuthenticationSchemes("ConsentBearer")
+                .RequireAuthenticatedUser().RequireClaim("iss").RequireClaim("sub"));
 
         var provider = config["AI:Provider"] ?? "stub";
         var model = config["AI:DefaultModel"] ?? AIRequest.DefaultModel;

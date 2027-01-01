@@ -26,6 +26,9 @@ builder.Services.AddControllers();
 var chatsEnabled = builder.Services.AddAgentFeatures(builder.Configuration);
 var bridgeEnabled = builder.Services.AddBridgeFeatures(builder.Configuration);
 builder.Services.AddSingleton<AgentNetwork>();
+// A feature toggle must not extend retention of already issued requests.
+builder.Services.AddScoped<IConsentStore, ConsentStore>();
+builder.Services.AddHostedService<ConsentCleanup>();
 builder.Services.AddControllers(options => options.Conventions.Add(
     new NetworkRoutes(bridgeEnabled, chatsEnabled)));
 if (bridgeEnabled)
@@ -33,8 +36,6 @@ if (bridgeEnabled)
     builder.Services.AddScoped<IBridgeStore, BridgeStore>();
     builder.Services.AddScoped<BridgeOrchestrator>();
     builder.Services.AddHostedService<BridgeCleanup>();
-    if (chatsEnabled)
-        builder.Services.AddHostedService<ConsentCleanup>();
     if (builder.Configuration.GetValue<bool>("Bridge:LocalLawHeartbeat"))
         builder.Services.AddHostedService<LocalLawHeartbeat>();
 }

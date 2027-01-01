@@ -14,7 +14,7 @@ public sealed record CreateConsent(string? Action, string? Description, string? 
 
 [ApiController, Route("api/bridge/consents"), Authorize(Policy = "bridge-agent"), EnableRateLimiting("bridge")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class BridgeConsentController(AgentNetwork network) : ControllerBase
+public sealed class BridgeConsentController(IConsentStore store) : ControllerBase
 {
     [HttpPost(Name = "CreateAgentConsent"), RequestSizeLimit(16384)]
     [ProducesResponseType<ConsentRequest>(201)]
@@ -23,7 +23,7 @@ public sealed class BridgeConsentController(AgentNetwork network) : ControllerBa
     [ProducesResponseType(503)]
     public async Task<IActionResult> Create(CreateConsent input, CancellationToken ct)
     {
-        var auth = await HttpContext.AuthenticateAsync("Bearer");
+        var auth = await HttpContext.AuthenticateAsync("ConsentBearer");
         var issuer = auth.Principal?.FindFirst("iss")?.Value;
         var subject = auth.Principal?.FindFirst("sub")?.Value;
         if (!auth.Succeeded || string.IsNullOrEmpty(issuer) || string.IsNullOrEmpty(subject))
@@ -34,7 +34,7 @@ public sealed class BridgeConsentController(AgentNetwork network) : ControllerBa
             return BadRequest(new ApiError(Request.Preferred().Pick("Invalid consent request.",
                 "Некоректний запит на згоду.", "Некорректный запрос согласия."), 400));
         var owner = OwnerKey(issuer, subject);
-        var result = network.Create(owner, User.FindFirstValue(ClaimTypes.NameIdentifier)!,
+        var result = await store.CreateAsync(owner, User.FindFirstValue(ClaimTypes.NameIdentifier)!,
             input.Action!.Trim(), input.Description!.Trim(), input.Type!, input.Origin, ct);
         if (result.Result == ConsentResult.Full) return StatusCode(503);
         return StatusCode(201, result.Request);
@@ -44,9 +44,9 @@ public sealed class BridgeConsentController(AgentNetwork network) : ControllerBa
     [ProducesResponseType<ConsentReceipt>(200)]
     [ProducesResponseType(404)]
     [ProducesResponseType(409)]
-    public IActionResult Consume(Guid id, CancellationToken ct)
+    public async Task<IActionResult> Consume(Guid id, CancellationToken ct)
     {
-        var result = network.Consume(User.FindFirstValue(ClaimTypes.NameIdentifier)!, id, ct);
+        var result = await store.ConsumeAsync(User.FindFirstValue(ClaimTypes.NameIdentifier)!, id, ct);
         return result.Result switch
         {
             ConsentResult.Success => Ok(result.Receipt),

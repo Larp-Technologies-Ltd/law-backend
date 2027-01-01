@@ -74,6 +74,9 @@ def main():
         check("AI__Nvidia__ApiKey")
     if args.bridge:
         check("Bridge__Enabled", lambda s: s.lower() == "true")
+        if os.getenv("Bridge__ConsentAudience"):
+            check("Bridge__ConsentAudience", lambda s: s != os.getenv("Chats__Audience")
+                  and not any(c.isspace() for c in s))
         check("Bridge__RetentionHours", lambda s: re.fullmatch("[0-9]{1,3}", s) and 1 <= int(s) <= 168)
         agents = {}
         for name in dict(os.environ):
