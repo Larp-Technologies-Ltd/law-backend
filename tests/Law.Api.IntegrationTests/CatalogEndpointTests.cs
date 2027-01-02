@@ -24,6 +24,39 @@ public sealed class CatalogEndpointTests(LawApiFixture fixture) : IClassFixture<
     }
 
     [Fact]
+    public async Task GetTopics_RussianLocalizesKnownNamesAndSortsByLocalizedNameThenId()
+    {
+        await fixture.ResetDatabaseAsync();
+        var ukraine = Country.Create("Ukraine", "UA");
+        var constitutional = Topic.Create("Constitutional law");
+        var equivalent = Topic.Create("Конституционное право");
+        var information = Topic.Create("Інформаційне право");
+        var unknown = Topic.Create("Zebra law");
+        await fixture.SeedAsync(db =>
+        {
+            db.AddRange(
+                LegalDocument.Create("Constitution", ukraine, constitutional, "Code"),
+                LegalDocument.Create("Another constitution", ukraine, equivalent, "Code"),
+                LegalDocument.Create("Information", ukraine, information, "Code"),
+                LegalDocument.Create("Unknown", ukraine, unknown, "Code"));
+            return Task.CompletedTask;
+        });
+
+        using var response = await fixture.Client.GetAsync("/api/topics?country=UA&language=ru");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var topics = await response.Content.ReadFromJsonAsync<TopicDto[]>();
+        var ids = new[] { constitutional.Id, equivalent.Id }.Order().ToArray();
+        Assert.Equal(new[]
+        {
+            new TopicDto(unknown.Id, "Zebra law"),
+            new TopicDto(information.Id, "Информационное право"),
+            new TopicDto(ids[0], "Конституционное право"),
+            new TopicDto(ids[1], "Конституционное право")
+        }, topics);
+    }
+
+    [Fact]
     public async Task GetCountries_ReturnsOnlyDocumentCountriesOnceInCodeOrder()
     {
         await fixture.ResetDatabaseAsync();

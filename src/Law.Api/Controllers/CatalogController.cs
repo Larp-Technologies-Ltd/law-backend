@@ -15,7 +15,7 @@ public sealed class CatalogController(CatalogService catalog) : ControllerBase
     {
         if (Request.SelectLanguage(language, out var code) is { } error)
             return BadRequest(error.ToApiError(code));
-        return Ok((await catalog.GetCountriesAsync(cancellationToken)).Select(c => c.Localize(code)).ToArray());
+        return Ok(await catalog.GetCountriesAsync(code, cancellationToken));
     }
 
     [HttpGet("topics", Name = "ListLawTopics")]
@@ -28,7 +28,6 @@ public sealed class CatalogController(CatalogService catalog) : ControllerBase
             return BadRequest(invalidLanguage.ToApiError(code));
         if (DocumentFilter.TryCreate(country, null, out var filter) is { } error)
             return BadRequest(error.ToApiError(code));
-        return Ok((await catalog.GetTopicsAsync(filter!, cancellationToken))
-            .Select(t => t.Localize(code)).OrderBy(t => t.Name, StringComparer.Ordinal).ThenBy(t => t.Id).ToArray());
+        return Ok(await catalog.GetTopicsAsync(filter!, code, cancellationToken));
     }
 }

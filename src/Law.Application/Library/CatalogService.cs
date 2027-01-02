@@ -2,15 +2,14 @@ namespace Law.Application.Library;
 
 public sealed class CatalogService(ICatalogReader catalog)
 {
-    public Task<IReadOnlyList<CountryDto>> GetCountriesAsync(CancellationToken cancellationToken = default)
-    {
-        return catalog.GetCountriesAsync(cancellationToken);
-    }
+    public async Task<IReadOnlyList<CountryDto>> GetCountriesAsync(
+        string language, CancellationToken cancellationToken = default) =>
+        (await catalog.GetCountriesAsync(cancellationToken)).Select(c => c.Localize(language)).ToArray();
 
-    public Task<IReadOnlyList<TopicDto>> GetTopicsAsync(
+    public async Task<IReadOnlyList<TopicDto>> GetTopicsAsync(
         DocumentFilter filter,
-        CancellationToken cancellationToken = default)
-    {
-        return catalog.GetTopicsAsync(filter.Country, cancellationToken);
-    }
+        string language,
+        CancellationToken cancellationToken = default) =>
+        (await catalog.GetTopicsAsync(filter.Country, cancellationToken)).Select(t => t.Localize(language))
+            .OrderBy(t => t.Name, StringComparer.Ordinal).ThenBy(t => t.Id).ToArray();
 }
